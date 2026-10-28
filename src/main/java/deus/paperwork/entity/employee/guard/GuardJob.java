@@ -243,21 +243,23 @@ public final class GuardJob implements EmployeeJob {
 		return false;
 	}
 
-	/// Consume una flecha del inventario del guardia. Devuelve true si pudo.
-	public static boolean consumeArrow(MobEmployee mob) {
+	/// Consume una flecha del inventario del guardia y devuelve el ítem
+	/// consumido, o {@code null} si no tiene ninguna.
+	public static Item consumeArrow(MobEmployee mob) {
 		if (mob == null) {
-			return false;
+			return null;
 		}
 		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
 			ItemStack stack = mob.inventory.getItem(i);
 			if (stack != null && stack.stackSize > 0 && isArrow(stack.getItem())) {
+				Item arrow = stack.getItem();
 				stack.stackSize--;
 				if (stack.stackSize <= 0) {
 					mob.inventory.setItem(i, null);
 				}
-				return true;
+				return arrow;
 			}
 		}
-		return false;
+		return null;
 	}
 }

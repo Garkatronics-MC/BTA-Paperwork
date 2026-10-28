@@ -148,6 +148,6 @@ class GuardJobTest {
 		// No hay mob real en el test puro: se verifica que el método existe y
 		// no explota con null.
 		assertFalse(GuardJob.hasArrows(null));
-		assertFalse(GuardJob.consumeArrow(null));
+		assertNull(GuardJob.consumeArrow(null));
 	}
 }
