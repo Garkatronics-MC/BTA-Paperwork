@@ -100,12 +100,32 @@ public final class GuardJob implements EmployeeJob {
 		}
 
 		GuardWeapon weapon = weaponOf(mob);
+		boolean hasArrows = hasArrows(mob);
+		if (target != null) {
+			int swordSlot = weaponSlotInInventory(mob, GuardWeapon.SWORD);
+			int bowSlot = weaponSlotInInventory(mob, GuardWeapon.BOW);
+			GuardWeapon desired = chooseWeapon(
+				weapon,
+				target.distanceTo(mob),
+				swordSlot >= 0,
+				bowSlot >= 0,
+				hasArrows,
+				GuardTargeting.isCreeper(target)
+			);
+			if (desired != weapon) {
+				int slot = desired == GuardWeapon.SWORD ? swordSlot : bowSlot;
+				if (slot >= 0) {
+					mob.equipGuardWeapon(desired, slot);
+					weapon = desired;
+				}
+			}
+		}
+
 		boolean hasTarget = target != null;
 		agent.sense(GuardAgent.GUARD_HAS_TARGET_INPUT, hasTarget ? 1.0 : 0.0);
 
 		if (target != null) {
 			boolean hasBow = weapon == GuardWeapon.BOW;
-			boolean hasArrows = hasArrows(mob);
 			// Ranged solo si tiene arco Y flechas. Un creeper sin arco ni
 			// flechas ni siquiera llega a ser objetivo (GuardTargeting lo
 			// filtra), así que todo creeper perseguido cae en modo distancia.
@@ -152,6 +172,62 @@ public final class GuardJob implements EmployeeJob {
 	}
 
 	// ------------------------------------------------------------------ armas
+
+	/// Distancia a la que un guardia con arco saca la espada: dentro del
+	/// alcance de la espada más un margen para que el golpe conecte.
+	static final double DRAW_SWORD_DISTANCE = GuardTargeting.SWORD_REACH + 1.0;
+
+	/// Distancia a la que un guardia con espada vuelve a sacar el arco. Es
+	/// mayor que {@link #DRAW_SWORD_DISTANCE} para que no parpadee cuando el
+	/// objetivo se queda entre las dos.
+	static final double DRAW_BOW_DISTANCE = DRAW_SWORD_DISTANCE + 2.0;
+
+	/// El primer slot del inventario que lleva el arma pedida, o {@code -1}.
+	static int weaponSlotInInventory(MobEmployee mob, GuardWeapon weapon) {
+		if (mob == null || weapon == null || weapon == GuardWeapon.NONE) {
+			return -1;
+		}
+		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
+			ItemStack stack = mob.inventory.getItem(i);
+			if (stack == null || stack.stackSize <= 0) {
+				continue;
+			}
+			Item item = stack.getItem();
+			if (weapon == GuardWeapon.BOW && isBow(item)) {
+				return i;
+			}
+			if (weapon == GuardWeapon.SWORD && isSword(item)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/// Elige el arma para el objetivo actual.
+	///
+	/// Un creeper siempre pide el arco; en el resto, el guardia saca la espada
+	/// cuando el objetivo se acerca y vuelve al arco cuando se aleja. Las dos
+	/// distancias no coinciden (histéresis) para que no cambie cada tick en la
+	/// franja intermedia. Sin el arma alternativa, conserva la que lleva.
+	static GuardWeapon chooseWeapon(
+		GuardWeapon current,
+		double distance,
+		boolean hasSword,
+		boolean hasBow,
+		boolean hasArrows,
+		boolean creeper
+	) {
+		if (creeper) {
+			return hasBow && hasArrows ? GuardWeapon.BOW : current;
+		}
+		if (current == GuardWeapon.BOW) {
+			return distance <= DRAW_SWORD_DISTANCE && hasSword ? GuardWeapon.SWORD : current;
+		}
+		if (current == GuardWeapon.SWORD) {
+			return distance >= DRAW_BOW_DISTANCE && hasBow && hasArrows ? GuardWeapon.BOW : current;
+		}
+		return current;
+	}
 
 	/// El arma equipada del guardia, o {@code null} si el job state no es de guardia.
 	public static GuardWeapon weaponOf(MobEmployee mob) {

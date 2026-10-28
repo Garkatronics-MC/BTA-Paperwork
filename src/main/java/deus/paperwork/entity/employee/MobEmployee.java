@@ -113,6 +113,8 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private static final int DATA_INVENTORY_START = 9;
 	private static final int DATA_HAIR_STYLE      = 18;
 	private static final int DATA_ARMOR_START     = 19;
+	private static final int DATA_GUARD_WEAPON      = 23;
+	private static final int DATA_GUARD_WEAPON_SLOT = 24;
 
 	/// The number of slots of the inventory of an employee.
 	public static final int INVENTORY_SIZE = 9;
@@ -252,6 +254,8 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		for (int i = 0; i < ARMOR_SIZE; i++) {
 			this.entityData.define(DATA_ARMOR_START + i, (ItemStack) null, ItemStack.class);
 		}
+		this.entityData.define(DATA_GUARD_WEAPON, (byte) GuardWeapon.NONE.ordinal(), Byte.class);
+		this.entityData.define(DATA_GUARD_WEAPON_SLOT, (byte) -1, Byte.class);
 	}
 
 	// ------------------------------------------------------------------ the job
@@ -284,6 +288,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		this.jobState = newJob.createState();
 		this.workAvailabilityTicks = 0;                   // re-check with the new job
 		applyUniformForJob(newJob);                       // chef wears chef uniform, others default
+		syncGuardWeapon();                                // a new state has no weapon
 	}
 
 	/// Updates the uniform textures to match the job: the chef wears the chef
@@ -952,6 +957,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		}
 		if (tag.containsKey(NBT_JOB_STATE)) {
 			jobState().loadFromNBT(tag.getCompound(NBT_JOB_STATE));
+			syncGuardWeapon();
 		}
 		if (tag.containsKey(NBT_INVENTORY)) {
 			inventory.loadFromNBT(tag.getCompound(NBT_INVENTORY));
@@ -1095,11 +1101,11 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	/// El cliente lo usa para dibujar el ítem en la mano del empleado.
 	@Override
 	public @Nullable ItemStack getHeldItem() {
-		GuardWeapon w = GuardJob.weaponOf(this);
+		GuardWeapon w = displayedGuardWeapon();
 		if (w == GuardWeapon.NONE) {
 			return null;
 		}
-		int slot = GuardJob.weaponSlotOf(this);
+		int slot = displayedGuardWeaponSlot();
 		if (slot < 0 || slot >= inventory.getContainerSize()) {
 			return null;
 		}
@@ -1111,6 +1117,35 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	/// quitar el ítem del inventario del jugador que se lo entrega.
 	public void equipGuardWeapon(GuardWeapon weapon, int slot) {
 		GuardJob.equipWeapon(this, weapon, slot);
+		syncGuardWeapon();
+	}
+
+	/// The weapon the renderer should draw. The server reads the job state;
+	/// the client mirrors it from the synced data (the state itself is not on
+	/// the wire), so the sword/bow switch is visible in the hand.
+	private GuardWeapon displayedGuardWeapon() {
+		if (world != null && world.isClientSide) {
+			byte ordinal = entityData.getByte(DATA_GUARD_WEAPON);
+			GuardWeapon[] values = GuardWeapon.values();
+			return ordinal >= 0 && ordinal < values.length ? values[ordinal] : GuardWeapon.NONE;
+		}
+		GuardWeapon weapon = GuardJob.weaponOf(this);
+		return weapon == null ? GuardWeapon.NONE : weapon;
+	}
+
+	private int displayedGuardWeaponSlot() {
+		if (world != null && world.isClientSide) {
+			return entityData.getByte(DATA_GUARD_WEAPON_SLOT);
+		}
+		return GuardJob.weaponSlotOf(this);
+	}
+
+	/// Publishes the guard's weapon state to the client.
+	private void syncGuardWeapon() {
+		GuardWeapon weapon = GuardJob.weaponOf(this);
+		int slot = GuardJob.weaponSlotOf(this);
+		entityData.set(DATA_GUARD_WEAPON, (byte) (weapon == null ? GuardWeapon.NONE.ordinal() : weapon.ordinal()));
+		entityData.set(DATA_GUARD_WEAPON_SLOT, (byte) slot);
 	}
 
 	// ------------------------------------------------------------------ interaction
