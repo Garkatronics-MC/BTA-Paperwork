@@ -13,24 +13,24 @@ import deus.brainless.limbic.InputBuilder;
  *   <li>{@code hunger}  — rises over time; lowered by eating (0 = fed, 1 = starving)</li>
  *   <li>{@code fatigue} — rises over time; lowered by resting (0 = rested, 1 = exhausted)</li>
  *   <li>{@code work}    — fuel for working; drains over time away from work, recharges at the workplace (0 = drained, 1 = full)</li>
- *   <li>{@code social}  — rises over time; lowered by conversation (0 = sociable, 1 = lonely)</li>
+ *   <li>{@code loneliness} — rises over time; lowered by conversation (0 = sociable, 1 = lonely)</li>
  *   <li>{@code danger}  — surroundings threat level, driven externally (0 = safe, 1 = deadly)</li>
  *   <li>{@code health}  — mirrored from the mob's own health via {@link #syncHealth}</li>
  * </ul>
  */
 public final class EmployeeStats {
 
-	private static final double HUNGER_RATE  = 0.0002;   // hunger gained per tick
-	private static final double FATIGUE_RATE = 0.0001;   // fatigue gained per tick
-	private static final double WORK_RATE    = 0.00015;  // work lost per tick while idle
-	private static final double SOCIAL_RATE  = 0.0001;   // loneliness gained per tick
+	private static final double HUNGER_RATE     = 0.0002;   // hunger gained per tick
+	private static final double FATIGUE_RATE    = 0.0001;   // fatigue gained per tick
+	private static final double WORK_RATE       = 0.00015;  // work lost per tick while idle
+	private static final double LONELINESS_RATE = 0.0001;   // loneliness gained per tick
 
-	public double hunger  = 0.8;
-	public double fatigue = 0.1;
-	public double work    = 0.8;
-	public double social  = 0.8;
-	public double danger  = 0.0;
-	public double health  = 1.0;
+	public double hunger     = 0.8;
+	public double fatigue    = 0.1;
+	public double work       = 0.8;
+	public double loneliness = 0.8;
+	public double danger     = 0.0;
+	public double health     = 1.0;
 
 	/**
 	 * Natural daily drift: gets hungry, gets tired, gets eager to work,
@@ -40,7 +40,7 @@ public final class EmployeeStats {
 		hunger  = clamp(hunger + HUNGER_RATE);
 		fatigue = clamp(fatigue + FATIGUE_RATE);
 		work    = clamp(work - WORK_RATE);
-		social  = clamp(social + SOCIAL_RATE);
+		loneliness = clamp(loneliness + LONELINESS_RATE);
 	}
 
 	/** Mirrors the mob's vanilla health into the [0, 1] input. */
@@ -63,9 +63,9 @@ public final class EmployeeStats {
 		fatigue = clamp(fatigue - relief);
 	}
 
-	/// Talked to someone; recharges by the given amount.
+	/// Talked to someone; lowers loneliness by the given amount.
 	public void chat(double relief) {
-		social = clamp(social - relief);
+		loneliness = clamp(loneliness - relief);
 	}
 
 	/// Worked a shift at the workplace; recharges by the given amount.
@@ -81,7 +81,7 @@ public final class EmployeeStats {
 	/** Writes this employee's living stats onto the agent, once per tick. */
 	public void set(Agent agent) {
 		agent.sense("low_health", lowHealth());
-		agent.sense("social", social);
+		agent.sense("loneliness", loneliness);
 		agent.sense("health", health);
 		agent.sense("danger", danger);
 		agent.sense("fatigue", fatigue);
@@ -92,7 +92,7 @@ public final class EmployeeStats {
 	/** Registers the stat inputs on a Temperament template (defaults until the mob senses them). */
 	public static void declare(InputBuilder ib) {
 		ib.declare("low_health", 0.0)
-			.declare("social", 0.0)
+			.declare("loneliness", 0.0)
 			.declare("health", 1.0)
 			.declare("danger", 0.0)
 			.declare("fatigue", 0.0)

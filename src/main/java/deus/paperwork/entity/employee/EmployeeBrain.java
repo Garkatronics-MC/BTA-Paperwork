@@ -246,7 +246,7 @@ public final class EmployeeBrain {
 			in.declare("rest_available", 1.0);   // 0 when there is no rest place
 			in.declare(SOCIAL_PARTNER_INPUT, 0.0); // 1 when another employee is nearby
 			EmployeeTraits.declare(in);   // trait_social, trait_brave, trait_hardworking, trait_lazy
-			EmployeeStats.declare(in);    // low_health, social, health, danger, fatigue, hunger, work
+			EmployeeStats.declare(in);    // low_health, loneliness, health, danger, fatigue, hunger, work
 		});
 
 		// Mixes must live in a layer: probe() only computes layers, so a mix
@@ -320,7 +320,7 @@ public final class EmployeeBrain {
 			// nobody to talk to, so the whole desire is muted.
 			layer.mix("desire_social")
 				.bias(1.0)
-				.mul("social", 1.0)
+				.mul("loneliness", 1.0)
 				.mul("social_factor", 1.0)
 				.sub("hunger", 0.5)
 				.sub("fatigue", 0.3)
@@ -336,7 +336,7 @@ public final class EmployeeBrain {
 				.sub("hunger", 0.9)
 				.sub("fatigue", 0.4)
 				.sub("danger", 0.7)
-				.sub("social", 0.2)
+				.sub("loneliness", 0.2)
 				// No work to do -> no desire to work: the fallback drive takes
 				// over and the employee wanders around its workplace.
 				.mul("work_available", 1.0)

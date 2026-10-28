@@ -21,7 +21,7 @@ public class Socialize implements Task {
 
 	/// Loneliness removed per tick while standing together. A full bar takes
 	/// about ten seconds to drain, so the pair visibly hangs out for a while.
-	private static final double SOCIAL_RELIEF = 0.004;
+	private static final double LONELINESS_RELIEF = 0.004;
 
 	/// The employee stops socialising once its loneliness is this low
 	/// (0 = sociable).
@@ -57,8 +57,8 @@ public class Socialize implements Task {
 	public TaskStatus tick() {
 		ticks++;
 
-		// The bar is full enough: the conversation is over.
-		if (mob.stats().social <= SATISFIED) {
+		// Loneliness is low enough: the conversation is over.
+		if (mob.stats().loneliness <= SATISFIED) {
 			mob.stopMoving();
 			return TaskStatus.SUCCESS;
 		}
@@ -86,8 +86,8 @@ public class Socialize implements Task {
 		// Together: stay put, look at the other employee and recharge both bars.
 		mob.stopMoving();
 		mob.face(partner);
-		mob.stats().chat(SOCIAL_RELIEF);
-		partner.stats().chat(SOCIAL_RELIEF);
+		mob.stats().chat(LONELINESS_RELIEF);
+		partner.stats().chat(LONELINESS_RELIEF);
 		saySomething();
 		return TaskStatus.RUNNING;
 	}

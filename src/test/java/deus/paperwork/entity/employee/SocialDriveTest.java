@@ -23,7 +23,7 @@ class SocialDriveTest {
 	@DisplayName("sin otro empleado cerca no se propone el drive social")
 	void noPartnerProposesNoSocialDrive() {
 		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
-		psyche.set("social", 1.0);
+		psyche.set("loneliness", 1.0);
 		psyche.set(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, 0.0);
 
 		assertFalse(hasDrive(psyche.probe(), PaperworkDrives.SOCIAL),
@@ -31,10 +31,10 @@ class SocialDriveTest {
 	}
 
 	@Test
-	@DisplayName("con otro empleado cerca y la barra vacía se propone el drive social")
+	@DisplayName("con otro empleado cerca y soledad alta se propone el drive social")
 	void lonelyWithPartnerProposesSocial() {
 		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
-		psyche.set("social", 1.0);
+		psyche.set("loneliness", 1.0);
 		psyche.set(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, 1.0);
 
 		assertTrue(hasDrive(psyche.probe(), PaperworkDrives.SOCIAL), "lonely employee with a partner");
@@ -44,11 +44,11 @@ class SocialDriveTest {
 	@DisplayName("sin soledad no se propone socializar")
 	void satisfiedEmployeeDoesNotProposeSocial() {
 		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
-		psyche.set("social", 0.05);
+		psyche.set("loneliness", 0.05);
 		psyche.set("trait_social", 1.0);
 		psyche.set(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, 1.0);
 
-		assertFalse(hasDrive(psyche.probe(), PaperworkDrives.SOCIAL), "a full social bar must end the drive");
+		assertFalse(hasDrive(psyche.probe(), PaperworkDrives.SOCIAL), "low loneliness must end the drive");
 	}
 
 	@Test
@@ -63,7 +63,7 @@ class SocialDriveTest {
 
 	private static Proposal socialProposal(double sociability) {
 		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
-		psyche.set("social", 0.9);
+		psyche.set("loneliness", 0.9);
 		psyche.set("trait_social", sociability);
 		psyche.set(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, 1.0);
 
