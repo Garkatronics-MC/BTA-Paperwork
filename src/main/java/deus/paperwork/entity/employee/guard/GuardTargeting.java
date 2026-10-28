@@ -1,5 +1,6 @@
 package deus.paperwork.entity.employee.guard;
 
+import deus.paperwork.core.ai.pathfinding.LineOfSight;
 import deus.paperwork.core.util.PoscArea;
 import deus.paperwork.entity.employee.MobEmployee;
 import net.minecraft.core.entity.Entity;
@@ -107,6 +108,11 @@ public final class GuardTargeting {
 			if (!isWatched(mob, candidate)) {
 				continue;
 			}
+			if (!hasLineOfSight(mob, candidate)) {
+				// Un hostil detrás de una pared no es un objetivo: el guardia
+				// no debe dispararle ni intentar atravesar el muro para llegar.
+				continue;
+			}
 			if (distance < nearestDistance) {
 				nearestDistance = distance;
 				nearest = candidate;
@@ -205,6 +211,9 @@ public final class GuardTargeting {
 			return false;
 		}
 		if (attackReach(mob, target) <= 0.0) {
+			return false;
+		}
+		if (!hasLineOfSight(mob, target)) {
 			return false;
 		}
 		if (mob.workArea.isPresent()) {
@@ -315,6 +324,14 @@ public final class GuardTargeting {
 	/// Si el objetivo está demasiado cerca de un creeper y debe alejarse.
 	public static boolean tooCloseToCreeper(Entity target, Entity mob) {
 		return isCreeper(target) && target.distanceTo(mob) < CREEPER_KEEP_DISTANCE;
+	}
+
+	/// Si el guardia puede ver al objetivo (sin bloques sólidos en medio).
+	///
+	/// Se mide desde los ojos de ambos: un muro, un techo o una pared entre
+	/// ellos invalida el objetivo, aunque esté dentro del radio de detección.
+	public static boolean hasLineOfSight(MobEmployee mob, @Nullable Entity target) {
+		return mob != null && target != null && LineOfSight.clear(mob.world, mob, target);
 	}
 
 	public static boolean isHostile(@Nullable Entity entity) {

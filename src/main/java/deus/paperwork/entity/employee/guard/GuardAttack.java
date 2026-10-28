@@ -96,12 +96,19 @@ public class GuardAttack implements Task {
 					bowCooldown--;
 					return TaskStatus.RUNNING;
 				}
-				if (mob instanceof MobEmployee employee && shoot(employee, target)) {
-					bowCooldown = BOW_COOLDOWN_TICKS;
-					timeout.reset();
-					Brainless.LOGGER.debug("[guard] bow shot at {} dist={}",
-						target.getClass().getSimpleName(), distance);
-					return TaskStatus.RUNNING;
+				if (mob instanceof MobEmployee employee) {
+					if (!GuardTargeting.hasLineOfSight(employee, target)) {
+						Brainless.LOGGER.debug("[guard] bow lost sight of {}, replanning",
+							target.getClass().getSimpleName());
+						return TaskStatus.FAILURE;
+					}
+					if (shoot(employee, target)) {
+						bowCooldown = BOW_COOLDOWN_TICKS;
+						timeout.reset();
+						Brainless.LOGGER.debug("[guard] bow shot at {} dist={}",
+							target.getClass().getSimpleName(), distance);
+						return TaskStatus.RUNNING;
+					}
 				}
 				Brainless.LOGGER.debug("[guard] bow has no arrow to shoot");
 				return TaskStatus.FAILURE;
