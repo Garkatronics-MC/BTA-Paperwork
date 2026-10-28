@@ -4,6 +4,7 @@ import com.mojang.nbt.tags.CompoundTag;
 import deus.brainless.agent.Agent;
 import deus.brainless.agent.AgentMob;
 import deus.brainless.goap.GoapState;
+import deus.paperwork.Paperwork;
 import deus.paperwork.core.ai.tasks.Food;
 import deus.paperwork.entity.base.ContainerMob;
 import deus.paperwork.entity.base.MobWorldAccess;
@@ -34,10 +35,15 @@ import net.minecraft.client.render.texture.stitcher.TextureRegistry;
 import net.minecraft.core.block.Blocks;
 import net.minecraft.core.block.entity.TileEntityChest;
 import net.minecraft.core.entity.Entity;
+import net.minecraft.core.entity.IArmorWearing;
 import net.minecraft.core.entity.IItemHolding;
 import net.minecraft.core.entity.player.Player;
+import net.minecraft.core.enums.HumanArmorShape;
+import net.minecraft.core.item.IArmorItem;
+import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemFood;
 import net.minecraft.core.item.ItemStack;
+import net.minecraft.core.item.Items;
 import net.minecraft.core.net.command.TextFormatting;
 import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.world.World;
@@ -68,7 +74,7 @@ import java.util.Optional;
 /// loads.
 @RegisterEntityRenderer(renderer = MobEmployeeRenderer.class)
 @RegisterEntity(id = "employee", name = "employee")
-public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable {
+public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable, IArmorWearing<HumanArmorShape> {
 
 	/// The hair colour of every skin of the employee, by its texture reference.
 	private static final HashMap<String, Integer> skinToHairColor = new HashMap<>();
@@ -105,9 +111,18 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private static final int DATA_PROGRESS        = 8;
 	private static final int DATA_INVENTORY_START = 9;
 	private static final int DATA_HAIR_STYLE      = 18;
+	private static final int DATA_ARMOR_START     = 19;
 
 	/// The number of slots of the inventory of an employee.
 	public static final int INVENTORY_SIZE = 9;
+
+	/// The number of armor slots (helmet, chestplate, leggings, boots), in the
+	/// order of {@link HumanArmorShape}.
+	public static final int ARMOR_SIZE = 4;
+
+	/// The health of every employee. More than a player: they have to survive
+	/// the fights their jobs get them into.
+	public static final int MAX_HEALTH = 40;
 
 	// ------------------------------------------------------------------ NBT keys
 
@@ -115,6 +130,8 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private static final String NBT_WOMAN     = "Woman";
 	private static final String NBT_JOB_STATE = "JobState";
 	private static final String NBT_INVENTORY = "Inventory";
+	private static final String NBT_ARMOR     = "Armor";
+	private static final String NBT_ARMOR_SLOT = "Slot";
 
 	/// Zone NBT keys.
 	private static final String NBT_WORK_AREA = "WorkArea";
@@ -140,6 +157,10 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	/// The last inventory contents sent to the clients, to send only what changed.
 	private final ItemStack[] syncedInventory = new ItemStack[INVENTORY_SIZE];
 
+	/// The armor the employee wears, indexed by {@link HumanArmorShape#getSlotIndex()}.
+	/// The server owns it; the client mirrors it from the synched data.
+	private final ItemStack[] armorSlots = new ItemStack[ARMOR_SIZE];
+
 	/// The four zones assigned to this employee. A job may add its own
 	/// station on top of these (e.g. the chef's workplace).
 	public Optional<PoscArea.Area2D> workArea = Optional.empty();
@@ -159,6 +180,27 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private boolean workAvailable = false;
 	private int workAvailabilityTicks = 0;
 	private static final int WORK_AVAILABILITY_INTERVAL_TICKS = 20;
+
+	/// How far an employee looks for somebody to talk to (blocks).
+	public static final double SOCIAL_RADIUS = 24.0;
+
+	/// Cached answer to "is there another employee nearby?". Socialising is
+	/// only worth a drive when there is actually someone to talk to; without
+	/// this input an isolated employee would retry the task forever.
+	private boolean socialPartnerAvailable = false;
+	private int socialPartnerCheckTicks = 0;
+	private static final int SOCIAL_PARTNER_CHECK_INTERVAL_TICKS = 20;
+
+	/// TEMP: diagnóstico de socialización. Quitar cuando esté resuelto.
+	private int socialDebugTicks = 0;
+	private static final int SOCIAL_DEBUG_INTERVAL_TICKS = 200;
+
+	/// Cached answer to "is there a stocked chest in the food place?". Without
+	/// it the hunger drive would fire for an employee that has nowhere to eat,
+	/// and the goto_food task would fail in a loop.
+	private boolean foodAvailable = false;
+	private int foodAvailabilityTicks = 0;
+	private static final int FOOD_AVAILABILITY_INTERVAL_TICKS = 100;
 
 	// The look of the employee: the uniform pieces it wears and its hairstyle.
 	private final Map<UniformShape, UniformPiece> uniformPieces = new EnumMap<>(UniformShape.class);
@@ -209,6 +251,9 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		this.entityData.define(DATA_HAIR_STYLE, (byte) HairStyle.NONE.ordinal(), Byte.class);
 		for (int i = 0; i < INVENTORY_SIZE; i++) {
 			this.entityData.define(DATA_INVENTORY_START + i, (ItemStack) null, ItemStack.class);
+		}
+		for (int i = 0; i < ARMOR_SIZE; i++) {
+			this.entityData.define(DATA_ARMOR_START + i, (ItemStack) null, ItemStack.class);
 		}
 	}
 
@@ -323,7 +368,22 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	@Override
 	public @Nullable UniformPiece getUniformPiece(@NotNull UniformShape slot) {
+		// The armor covers its own part of the body: while a piece is worn, the
+		// matching uniform piece is hidden so the two do not overlap.
+		if (armorCovers(slot)) {
+			return null;
+		}
 		return uniformPieces.get(slot);
+	}
+
+	/// Whether the armor covers the body part of the given uniform slot.
+	private boolean armorCovers(UniformShape slot) {
+		return switch (slot) {
+			case HAT -> getItemInArmorSlot(HumanArmorShape.HEAD) != null;
+			case SHIRT -> getItemInArmorSlot(HumanArmorShape.CHEST) != null;
+			case PANTS -> getItemInArmorSlot(HumanArmorShape.LEGS) != null;
+			default -> false;
+		};
 	}
 
 	@Override
@@ -358,7 +418,13 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		stats.set(agent);
 		job().sense(this, agent);
 		refreshWorkAvailability();
+		refreshSocialPartnerAvailability();
+		refreshFoodAvailability();
 		agent.sense("work_available", workAvailable ? 1.0 : 0.0);
+		agent.sense("food_available", foodAvailable ? 1.0 : 0.0);
+		agent.sense("rest_available", restArea.isPresent() ? 1.0 : 0.0);
+		agent.sense(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, socialPartnerAvailable ? 1.0 : 0.0);
+		debugSocial(agent);
 	}
 
 	/// Refreshes the cached work availability. Without work the desire to work
@@ -371,6 +437,76 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		}
 		workAvailabilityTicks = WORK_AVAILABILITY_INTERVAL_TICKS;
 		workAvailable = job().hasWorkToDo(this);
+	}
+
+	/// Refreshes the cached answer to "is there another employee nearby?".
+	private void refreshSocialPartnerAvailability() {
+		if (socialPartnerCheckTicks > 0) {
+			socialPartnerCheckTicks--;
+			return;
+		}
+		socialPartnerCheckTicks = SOCIAL_PARTNER_CHECK_INTERVAL_TICKS;
+		Optional<MobEmployee> partner = nearestOtherEmployee(SOCIAL_RADIUS);
+		boolean available = partner.isPresent();
+		if (available != socialPartnerAvailable) {
+			Paperwork.LOGGER.info("[DEBUG-social] id={} partnerNearby={} partner={} social={}",
+				id, available, partner.map(p -> p.id).orElse(-1), stats.social);
+		}
+		socialPartnerAvailable = available;
+	}
+
+	/// Refreshes the cached answer to "is there food in the food place?".
+	/// Scanning a whole zone is not free, so it is refreshed on a timer.
+	private void refreshFoodAvailability() {
+		if (foodAvailabilityTicks > 0) {
+			foodAvailabilityTicks--;
+			return;
+		}
+		foodAvailabilityTicks = FOOD_AVAILABILITY_INTERVAL_TICKS;
+		foodAvailable = foodArea.map(this::hasFoodChestInArea).orElse(false);
+	}
+
+	/// The closest living employee around this one, excluding itself.
+	public Optional<MobEmployee> nearestOtherEmployee(double radius) {
+		MobEmployee closest = null;
+		double closestDistance = radius * radius;
+
+		// World.entities is authoritative; getEntitiesWithinRadius depends on
+		// chunk sections and can miss an entity that is loaded but not in the
+		// section the query visits.
+		for (Entity entity : world.entities) {
+			if (!(entity instanceof MobEmployee candidate) || candidate == this) {
+				continue;
+			}
+			if (!candidate.isAlive() || candidate.isRemoved()) {
+				continue;
+			}
+			double distance = candidate.distanceToSqr(this);
+			if (distance < closestDistance) {
+				closestDistance = distance;
+				closest = candidate;
+			}
+		}
+		return Optional.ofNullable(closest);
+	}
+
+	/// TEMP: diagnóstico de socialización. Quitar cuando esté resuelto.
+	private void debugSocial(Agent agent) {
+		if (--socialDebugTicks > 0) {
+			return;
+		}
+		socialDebugTicks = SOCIAL_DEBUG_INTERVAL_TICKS;
+
+		Paperwork.LOGGER.info(
+			"[DEBUG-social] id={} social={} partner={} hunger={} fatigue={} "
+				+ "desire[social={} eat={} rest={} work={}] drive={} plan={}",
+			id, stats.social, socialPartnerAvailable, stats.hunger, stats.fatigue,
+			agent.psyche().get("desire_social"),
+			agent.psyche().get("desire_eat"),
+			agent.psyche().get("desire_rest"),
+			agent.psyche().get("desire_work"),
+			agent.currentDrive().map(d -> d.id()).orElse("-"),
+			agent.currentPlan().map(p -> p.actions().stream().map(a -> a.id()).toList()).orElse(List.of()));
 	}
 
 	@Override
@@ -394,6 +530,68 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		target.hurt(this, STRIKE_DAMAGE, DamageType.COMBAT);
 	}
 
+	// ------------------------------------------------------------------ health & armor
+
+	/// Employees are tougher than players: they need to survive the fights
+	/// their jobs get them into.
+	@Override
+	public int getMaxHealth() {
+		return MAX_HEALTH;
+	}
+
+	@Override
+	public @Nullable ItemStack getItemInArmorSlot(HumanArmorShape shape) {
+		int slot = shape.getSlotIndex();
+		if (slot < 0 || slot >= ARMOR_SIZE) {
+			return null;
+		}
+		return armorSlots[slot];
+	}
+
+	@Override
+	public void setItemInArmorSlot(HumanArmorShape shape, @Nullable ItemStack stack) {
+		int slot = shape.getSlotIndex();
+		if (slot < 0 || slot >= ARMOR_SIZE) {
+			return;
+		}
+		armorSlots[slot] = stack;
+		// The server publishes the slot; the client mirrors it (readSyncedArmor).
+		this.entityData.set(DATA_ARMOR_START + slot, stack == null ? null : stack.copy());
+	}
+
+	@Override
+	public int getNumArmorSlots() {
+		return ARMOR_SIZE;
+	}
+
+	@Override
+	public HumanArmorShape getArmorSlotByIndex(int index) {
+		return HumanArmorShape.values()[index];
+	}
+
+	/// Applies the armor protection the employee is wearing, then damages the
+	/// armor, before the health is actually reduced. The same rule the player
+	/// uses: protection is a fraction of the incoming damage and the armor
+	/// wears down with the part that was absorbed.
+	@Override
+	protected void damageEntity(int damage, @Nullable DamageType type) {
+		float factor = 1.0f;
+		if (type != null) {
+			factor -= getTotalProtectionAmount(type);
+		}
+		factor = Math.max(factor, 0.01f);
+
+		double scaled = damage * factor;
+		int applied = this.random.nextFloat() > 0.5 ? (int) Math.floor(scaled) : (int) Math.ceil(scaled);
+		int absorbed = damage - applied;
+
+		if (type != null && type.shouldDamageArmor()) {
+			damageArmor((int) Math.ceil(absorbed / 4.0));
+		}
+
+		super.damageEntity(applied, type);
+	}
+
 	@Override
 	protected GoapState worldState() {
 		GoapState state = super.worldState();
@@ -401,6 +599,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		state.set("fled", 0f);
 		state.set("safe", 0f);
 		state.set("wandered", 0f);
+		state.set("socialized", 0f);
 		return state;
 	}
 
@@ -561,7 +760,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	/// Whether the given area contains a bed block.
 	private boolean hasBedInArea(PoscArea.Area2D area) {
-		for (TilePosc p : PoscArea.tiles(area)) {
+		for (TilePosc p : MobWorldAccess.getBlocksInArea3D(area)) {
 			if (world.getBlockType(p).id() == Blocks.BED.id()) {
 				return true;
 			}
@@ -571,7 +770,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	/// Whether the given area contains a chest with at least one ItemFood.
 	private boolean hasFoodChestInArea(PoscArea.Area2D area) {
-		for (TilePosc p : PoscArea.tiles(area)) {
+		for (TilePosc p : MobWorldAccess.getBlocksInArea3D(area)) {
 			TileEntityChest chest = MobWorldAccess.getChest(world, p);
 			if (chest == null) continue;
 			for (int i = 0; i < chest.getContainerSize(); i++) {
@@ -631,6 +830,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		}
 		applyHairStyle();
 		readSyncedInventory();
+		readSyncedArmor();
 		paintHud();
 	}
 
@@ -703,6 +903,25 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		}
 	}
 
+	/// Rebuilds the armor of the client from the synced slots.
+	private void readSyncedArmor() {
+		for (int i = 0; i < ARMOR_SIZE; i++) {
+			ItemStack synced = this.entityData.getItemStack(DATA_ARMOR_START + i);
+			if (sameStack(synced, armorSlots[i])) {
+				continue;
+			}
+			armorSlots[i] = synced == null ? null : synced.copy();
+		}
+	}
+
+	/// Publishes the armor to the clients (used after loading it from NBT).
+	private void syncArmor() {
+		for (int i = 0; i < ARMOR_SIZE; i++) {
+			ItemStack stack = armorSlots[i];
+			this.entityData.set(DATA_ARMOR_START + i, stack == null ? null : stack.copy());
+		}
+	}
+
 	/// Whether two stacks hold the same thing. ItemStack has no equals(), so
 	/// the item, the amount, the metadata and the custom data are compared.
 	static boolean sameStack(ItemStack a, ItemStack b) {
@@ -732,6 +951,18 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		inventory.saveToNBT(inventoryTag);
 		tag.putCompound(NBT_INVENTORY, inventoryTag);
 
+		CompoundTag armorTag = new CompoundTag();
+		for (int i = 0; i < ARMOR_SIZE; i++) {
+			ItemStack stack = armorSlots[i];
+			if (stack == null || stack.stackSize <= 0) {
+				continue;
+			}
+			CompoundTag itemTag = new CompoundTag();
+			stack.writeToNBT(itemTag);
+			armorTag.putCompound(NBT_ARMOR_SLOT + i, itemTag);
+		}
+		tag.putCompound(NBT_ARMOR, armorTag);
+
 		writeArea(tag, NBT_WORK_AREA, workArea);
 		writeArea(tag, NBT_REST_AREA, restArea);
 		writeArea(tag, NBT_FOOD_AREA, foodArea);
@@ -753,6 +984,21 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		}
 		if (tag.containsKey(NBT_INVENTORY)) {
 			inventory.loadFromNBT(tag.getCompound(NBT_INVENTORY));
+		}
+		if (tag.containsKey(NBT_ARMOR)) {
+			CompoundTag armorTag = tag.getCompound(NBT_ARMOR);
+			if (armorTag != null) {
+				for (int i = 0; i < ARMOR_SIZE; i++) {
+					String key = NBT_ARMOR_SLOT + i;
+					if (!armorTag.containsKey(key)) {
+						armorSlots[i] = null;
+						continue;
+					}
+					ItemStack stack = ItemStack.readItemStackFromNbt(armorTag.getCompound(key));
+					armorSlots[i] = (stack == null || stack.stackSize <= 0) ? null : stack;
+				}
+			}
+			syncArmor();
 		}
 
 		workArea = readArea(tag, NBT_WORK_AREA);
@@ -802,7 +1048,9 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			double bestDistance = Double.MAX_VALUE;
 			PoscArea.Area2D area = foodArea.get();
 
-			for (TilePosc p : getBlocksInArea(area)) {
+			// Search the whole vertical range of the zone: the chest may be one
+			// block above or below the corner the player marked.
+			for (TilePosc p : MobWorldAccess.getBlocksInArea3D(area)) {
 				TileEntityChest chest = MobWorldAccess.getChest(world, p);
 				if (chest == null || !hasFood(chest)) continue;
 
@@ -872,6 +1120,176 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		GuardJob.equipWeapon(this, weapon, slot);
 	}
 
+	// ------------------------------------------------------------------ interaction
+
+	/// Right-clicking the employee with a piece of armor (or, for a guard, a
+	/// weapon or arrows) hands it over. Runs before the held item's own
+	/// {@code useOnEntity}, so the item the player is holding is the one given.
+	@Override
+	public boolean interact(Player player) {
+		if (super.interact(player)) {
+			return true;
+		}
+		if (player == null) {
+			return false;
+		}
+
+		// Shift + click: drop everything the employee carries (inventory and
+		// armor) onto the floor.
+		if (player.isSneaking()) {
+			dropEverything();
+			if (!player.world.isClientSide) {
+				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] dropped everything.");
+			}
+			return true;
+		}
+
+		ItemStack held = player.getHeldItem();
+		if (held == null || held.stackSize <= 0) {
+			return false;
+		}
+		if (equipArmorFrom(held, player)) {
+			return true;
+		}
+		if (equipGuardItemFrom(held, player)) {
+			return true;
+		}
+		return false;
+	}
+
+	/// Drops every item the employee carries (inventory slots and armor pieces)
+	/// onto the floor, then clears them.
+	private void dropEverything() {
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			ItemStack stack = inventory.getItem(i);
+			if (stack != null && stack.stackSize > 0) {
+				world.dropItem((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), stack.copy());
+				inventory.setItem(i, null);
+			}
+		}
+		for (HumanArmorShape shape : HumanArmorShape.values()) {
+			ItemStack stack = getItemInArmorSlot(shape);
+			if (stack != null && stack.stackSize > 0) {
+				world.dropItem((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), stack.copy());
+				setItemInArmorSlot(shape, null);
+			}
+		}
+		// The guard is no longer holding a weapon.
+		equipGuardWeapon(GuardWeapon.NONE, -1);
+		Paperwork.LOGGER.info("[Employee] {} dropped everything", id);
+	}
+
+	/// Equips a piece of armor from the player's hand. Returns false when the
+	/// held item is not armor.
+	private boolean equipArmorFrom(ItemStack held, Player player) {
+		if (!(held.getItem() instanceof IArmorItem<?> armorItem)
+			|| !(armorItem.getArmorShape() instanceof HumanArmorShape shape)) {
+			return false;
+		}
+
+		ItemStack previous = getItemInArmorSlot(shape);
+
+		ItemStack piece = held.copy();
+		piece.stackSize = 1;
+		setItemInArmorSlot(shape, piece);
+		consumeOne(held, player);
+
+		// The piece that was already worn is returned to the inventory or dropped.
+		if (previous != null && previous.stackSize > 0) {
+			inventory.insertItem(previous);
+			if (previous.stackSize > 0) {
+				world.dropItem((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), previous);
+			}
+		}
+
+		Paperwork.LOGGER.info("[Employee] equipped armor {} on employee {}", shape, id);
+		if (!player.world.isClientSide) {
+			player.sendMessage(TextFormatting.Base.GREEN, "[Employee] equipped " + shape + ".");
+		}
+		return true;
+	}
+
+	/// Hands a weapon or arrows to a guard. Returns false when this employee is
+	/// not a guard or the item is not something a guard uses.
+	private boolean equipGuardItemFrom(ItemStack held, Player player) {
+		if (!(job() instanceof GuardJob)) {
+			return false;
+		}
+
+		Item item = held.getItem();
+		if (GuardJob.isBow(item)) {
+			int slot = putInInventory(held);
+			if (slot < 0) {
+				return inventoryFull(player);
+			}
+			equipGuardWeapon(GuardWeapon.BOW, slot);
+			consumeOne(held, player);
+			Paperwork.LOGGER.info("[Employee] guard {} equipped a bow", id);
+			if (!player.world.isClientSide) {
+				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a bow.");
+			}
+			return true;
+		}
+		if (GuardJob.isSword(item)) {
+			int slot = putInInventory(held);
+			if (slot < 0) {
+				return inventoryFull(player);
+			}
+			equipGuardWeapon(GuardWeapon.SWORD, slot);
+			consumeOne(held, player);
+			Paperwork.LOGGER.info("[Employee] guard {} equipped a sword", id);
+			if (!player.world.isClientSide) {
+				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a sword.");
+			}
+			return true;
+		}
+		if (item == Items.AMMO_ARROW) {
+			int slot = putInInventory(held);
+			if (slot < 0) {
+				return inventoryFull(player);
+			}
+			consumeOne(held, player);
+			Paperwork.LOGGER.info("[Employee] guard {} got an arrow (slot {})", id, slot);
+			if (!player.world.isClientSide) {
+				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard got an arrow.");
+			}
+			return true;
+		}
+		return false;
+	}
+
+	/// Tells the player the employee's inventory is full, without consuming.
+	private boolean inventoryFull(Player player) {
+		if (!player.world.isClientSide) {
+			player.sendMessage(TextFormatting.Base.RED, "[Employee] the employee's inventory is full.");
+		}
+		return true;
+	}
+
+	/// Puts one copy of the held stack into the first empty inventory slot.
+	/// Returns the slot, or -1 when the inventory is full.
+	private int putInInventory(ItemStack held) {
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			if (inventory.getItem(i) == null) {
+				ItemStack copy = held.copy();
+				copy.stackSize = 1;
+				inventory.setItem(i, copy);
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/// Consumes one unit from the stack the player is holding, clearing the
+	/// player's slot when the stack empties.
+	private void consumeOne(ItemStack held, Player player) {
+		held.stackSize--;
+		if (held.stackSize <= 0) {
+			int slot = player.inventory.getCurrentSlot();
+			player.inventory.setItem(slot, null);
+		}
+	}
+
 	@Override
 	public void setHeldItem(@Nullable ItemStack itemStack) {
 		// El ítem en la mano del guardia se gestiona a través del job state
@@ -903,60 +1321,9 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	}
 
 	/* ---------------------------------------------------------------------
-	 * TODO(brainless seam): restore the old pathfinder configuration.
-	 *
-	 * In Brainless v1.5.0-pre3 AgentMob's MobNavigator is private and
-	 * unconfigurable, so the old employee pathfinding is commented out here.
-	 *
-	 * Needs in AgentMob (Brainless):
-	 *     private final MobNavigator navigator;
-	 *     protected AgentMob(World world) {
-	 *         super(world);
-	 *         this.navigator = createNavigator();
-	 *     }
-	 *     protected MobNavigator createNavigator() { return new MobNavigator(this); }
-	 *
-	 * Needs here:
-	 *     @Override
-	 *     protected MobNavigator createNavigator() { return new EmployeeNavigator(this); }
-	 *
-	 * private static class EmployeeNavigator extends MobNavigator {
-	 *
-	 *     EmployeeNavigator(Mob mob) {
-	 *         super(mob);
-	 *         maxIterations = 10_000;
-	 *         maxLength = 128;
-	 *         strategy = NeighborStrategies.DIAGONAL_3D;
-	 *     }
-	 *
-	 *     @Override
-	 *     protected PathfinderConfiguration configPathfinding() {
-	 *         // Octile — natural diagonal movement; height damped but still
-	 *         // avoids climbing; perpendicular boosted = hugs walls naturally.
-	 *         HeuristicWeights weights = HeuristicWeights.create(
-	 *             0.0,  // Manhattan
-	 *             1.0,  // Octile
-	 *             3.0,  // Height
-	 *             4.0   // Perpendicular
-	 *         );
-	 *         return PathfinderConfiguration.builder()
-	 *             .async(true)
-	 *             .fallback(true)
-	 *             .maxIterations(maxIterations)
-	 *             .maxLength(maxLength)
-	 *             .neighborStrategy(strategy)
-	 *             .validationProcessors(buildValidators())
-	 *             .provider(provider)
-	 *             .heuristicWeights(weights)
-	 *             .heuristicStrategy(HeuristicStrategies.LINEAR)
-	 *             .build();
-	 *     }
-	 *
-	 *     @Override
-	 *     protected List<ValidationProcessor> buildValidators() {
-	 *         return List.of(new EmployeeWalkValidator(mob.world));
-	 *     }
-	 * }
+	 * The employee navigator is configured by MobNavigatorMixin: Brainless'
+	 * configPathfinding() is final, so the mixin replaces its return value
+	 * with EmployeePathfinding.configure(...). See core/ai/pathfinding.
 	 * ------------------------------------------------------------------ */
 
 	/// Writes a zone area into the tag under the given key.

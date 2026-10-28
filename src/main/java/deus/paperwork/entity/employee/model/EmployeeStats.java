@@ -23,12 +23,16 @@ public final class EmployeeStats {
 	private static final double HUNGER_RATE  = 0.0002;   // hunger gained per tick
 	private static final double FATIGUE_RATE = 0.0001;   // fatigue gained per tick
 	private static final double WORK_RATE    = 0.00015;  // work lost per tick while idle
-	private static final double SOCIAL_RATE  = 0.0001;   // social lost per tick
+	// TEMP (prueba de aburrimiento): subido desde 0.0001 para que la necesidad
+	// de socializar vuelva enseguida. Revertir después de la prueba.
+	private static final double SOCIAL_RATE  = 0.004;    // social lost per tick
 
 	public double hunger  = 0.8;
 	public double fatigue = 0.1;
 	public double work    = 0.8;
-	public double social  = 0.8;
+	// TEMP (prueba de aburrimiento): empiezan con la barra social al máximo.
+	// Revertir a 0.8 después de la prueba.
+	public double social  = 1.0;
 	public double danger  = 0.0;
 	public double health  = 1.0;
 

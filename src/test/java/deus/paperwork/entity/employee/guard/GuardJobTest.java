@@ -3,7 +3,6 @@ package deus.paperwork.entity.employee.guard;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
 import deus.paperwork.entity.employee.job.EmployeeJobs;
 import deus.paperwork.entity.employee.model.EmployeeStations;
-import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -114,15 +113,14 @@ class GuardJobTest {
 	@Test
 	@DisplayName("una espada con daño contra entidades se reconoce como espada")
 	void recognizesSword() {
-		ItemStack sword = new ItemStack(Items.TOOL_SWORD_IRON, 1);
-		assertTrue(GuardJob.isSword(sword));
+		assertTrue(GuardJob.isSword(Items.TOOL_SWORD_IRON));
+		assertFalse(GuardJob.isSword(Items.STICK));
 	}
 
 	@Test
 	@DisplayName("un arco no se confunde con espada")
 	void bowIsNotSword() {
-		ItemStack bow = new ItemStack(Items.TOOL_BOW, 1);
-		assertFalse(GuardJob.isSword(bow));
+		assertFalse(GuardJob.isSword(Items.TOOL_BOW));
 	}
 
 	@Test

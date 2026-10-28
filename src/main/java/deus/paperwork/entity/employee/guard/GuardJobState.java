@@ -2,6 +2,7 @@ package deus.paperwork.entity.employee.guard;
 
 import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
+import net.minecraft.core.entity.Entity;
 
 /// El estado mutable del oficio guard: qué arma lleva equipada y en qué slot
 /// del inventario del empleado la lleva.
@@ -19,6 +20,13 @@ public class GuardJobState extends EmployeeJobState {
 
 	/// Slot del inventario del empleado donde está el arma. {@code -1} si no hay.
 	private int weaponSlot = -1;
+
+	/// Objetivo que no se pudo alcanzar y se ignora por un tiempo. Es
+	/// transitorio (no se guarda en NBT): solo evita que el guardia reintente
+	/// para siempre el mismo mob inalcanzable mientras hay otros o tiene
+	/// hambre.
+	private int ignoredTargetId = -1;
+	private int ignoreTicks = 0;
 
 	public GuardWeapon weapon() {
 		return weapon;
@@ -38,6 +46,33 @@ public class GuardJobState extends EmployeeJobState {
 	public void clearWeapon() {
 		this.weapon = GuardWeapon.NONE;
 		this.weaponSlot = -1;
+	}
+
+	// ------------------------------------------------------- unreachable targets
+
+	/// Ignora un objetivo durante {@code ticks} ticks. Se usa cuando el
+	/// acercamiento no logra llegar (mob tras una pared, en un tejado, ...):
+	/// sin esto el guardia reintentaría el mismo mob para siempre, con el
+	/// hambre suprimida por "tener objetivo".
+	public void ignoreTarget(Entity target, int ticks) {
+		if (target == null || ticks <= 0) {
+			return;
+		}
+		this.ignoredTargetId = target.id;
+		this.ignoreTicks = ticks;
+	}
+
+	/// Si el objetivo está temporalmente ignorado.
+	public boolean isTargetIgnored(Entity target) {
+		return target != null && ignoreTicks > 0 && target.id == ignoredTargetId;
+	}
+
+	/// Avanza el temporizador de ignorados. Se llama una vez por tick desde el
+	/// sentido del oficio.
+	public void tickIgnore() {
+		if (ignoreTicks > 0) {
+			ignoreTicks--;
+		}
 	}
 
 	// ------------------------------------------------------------------ NBT

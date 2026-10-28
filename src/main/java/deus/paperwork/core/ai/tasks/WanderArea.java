@@ -15,26 +15,40 @@ import java.util.function.Supplier;
 /// Wanders around the workplace so an idle employee stays near its job instead
 /// of drifting away. When the area is gone it behaves like the plain wander.
 ///
+/// The stroll is deliberately broken into two beats: the employee walks to a
+/// random point and then stands still for a few seconds. An employee that
+/// walks nonstop reads as nervous, especially when it has nothing to do; the
+/// pauses are what make it look like it is just waiting for work.
+///
 /// It is interruptible (the default) and also yields as soon as the job reports
 /// pending work: returning SUCCESS lets the agent re-plan and pick the work
 /// drive instead of finishing the current stroll.
 public class WanderArea implements Task {
 
-	private static final long DURATION_TICKS = 60;
+	private static final int WALK_MIN_TICKS = 40;
+	private static final int WALK_MAX_TICKS = 100;
+	private static final int IDLE_MIN_TICKS = 80;
+	private static final int IDLE_MAX_TICKS = 180;
+
 	private static final double MAX_RADIUS = 8.0;
 	private static final double MIN_RADIUS = 1.5;
+	private static final double ARRIVAL_DISTANCE = 1.2;
 	private static final int PICK_ATTEMPTS = 8;
+
 	/// How often the "is there work?" check runs while strolling.
 	private static final long WORK_CHECK_INTERVAL = 20;
 
 	private final AgentMob mob;
 	private final Supplier<Optional<? extends PoscArea>> area;
 	private final Supplier<Boolean> workAvailable;
-	private final Timer duration = Timer.fromTicks(DURATION_TICKS);
 	private final Timer workCheck = Timer.fromTicks(WORK_CHECK_INTERVAL);
 
 	private double targetX;
 	private double targetZ;
+
+	private boolean resting;
+	private int walkTicksLeft;
+	private int idleTicksLeft;
 
 	public WanderArea(AgentMob mob,
 	                  Supplier<Optional<? extends PoscArea>> area,
@@ -46,14 +60,12 @@ public class WanderArea implements Task {
 
 	@Override
 	public void start() {
-		duration.reset();
 		workCheck.reset();
-		pickTarget();
+		startStroll();
 	}
 
 	@Override
 	public TaskStatus tick() {
-		duration.tick();
 		workCheck.tick();
 
 		if (workCheck.hasElapsed()) {
@@ -64,13 +76,30 @@ public class WanderArea implements Task {
 			}
 		}
 
-		if (duration.hasElapsed()) {
+		if (resting) {
 			mob.stopMoving();
-			return TaskStatus.SUCCESS;
+			if (--idleTicksLeft <= 0) {
+				startStroll();
+			}
+			return TaskStatus.RUNNING;
 		}
 
 		mob.navigateTo(targetX, targetZ);
+		walkTicksLeft--;
+
+		if (walkTicksLeft <= 0 || reachedTarget()) {
+			mob.stopMoving();
+			resting = true;
+			idleTicksLeft = randomBetween(IDLE_MIN_TICKS, IDLE_MAX_TICKS);
+		}
 		return TaskStatus.RUNNING;
+	}
+
+	/// Starts walking towards a fresh point, after the previous pause.
+	private void startStroll() {
+		pickTarget();
+		resting = false;
+		walkTicksLeft = randomBetween(WALK_MIN_TICKS, WALK_MAX_TICKS);
 	}
 
 	/// Picks a random point within the workplace, close to where the employee
@@ -102,6 +131,17 @@ public class WanderArea implements Task {
 		double angle = mob.random().nextDouble() * Math.PI * 2.0;
 		targetX = mob.x + Math.cos(angle) * MAX_RADIUS;
 		targetZ = mob.z + Math.sin(angle) * MAX_RADIUS;
+	}
+
+	/// Whether the employee is already standing on the current target.
+	private boolean reachedTarget() {
+		double dx = targetX - mob.x;
+		double dz = targetZ - mob.z;
+		return dx * dx + dz * dz <= ARRIVAL_DISTANCE * ARRIVAL_DISTANCE;
+	}
+
+	private int randomBetween(int min, int max) {
+		return min + mob.random().nextInt(max - min + 1);
 	}
 
 	@Override

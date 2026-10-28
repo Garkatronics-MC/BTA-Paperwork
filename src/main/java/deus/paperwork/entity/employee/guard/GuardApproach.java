@@ -7,7 +7,6 @@ import deus.brainless.task.Task;
 import deus.brainless.task.TaskStatus;
 import deus.brainless.utils.Timer;
 import deus.paperwork.entity.employee.MobEmployee;
-import deus.paperwork.entity.employee.guard.GuardWeapon;
 import net.minecraft.core.entity.Entity;
 
 /**
@@ -18,6 +17,11 @@ import net.minecraft.core.entity.Entity;
 public class GuardApproach implements Task {
 
 	private static final long TIMEOUT_TICKS = 160;
+
+	/// Cuánto se ignora un objetivo que no se pudo alcanzar (10 s). Pasado
+	/// ese tiempo se vuelve a intentar por si el mob se movió o la ruta se
+	/// despejó.
+	private static final int IGNORE_TICKS = 200;
 
 	private final AgentMob mob;
 	private final Timer timeout = Timer.fromTicks(TIMEOUT_TICKS);
@@ -59,7 +63,16 @@ public class GuardApproach implements Task {
 
 		if (timeout.hasElapsed()) {
 			mob.stopMoving();
-			Brainless.LOGGER.debug("[guard] approach gave up after {}", timeout);
+			// No se pudo llegar: soltar el objetivo y no volver a elegirlo por
+			// un rato. Si no, el guardia reintenta el mismo mob inalcanzable
+			// para siempre y no atiende a otros hostiles ni come.
+			if (mob instanceof MobEmployee employee) {
+				if (employee.jobState() instanceof GuardJobState state) {
+					state.ignoreTarget(target, IGNORE_TICKS);
+				}
+				employee.setTarget(null);
+			}
+			Brainless.LOGGER.debug("[guard] approach gave up after {}, target ignored", timeout);
 			return TaskStatus.FAILURE;
 		}
 		return TaskStatus.RUNNING;
@@ -71,25 +84,18 @@ public class GuardApproach implements Task {
 	}
 
 	/// Alcance al que el guardia considera "llegado" al objetivo.
+	///
+	/// Es un poco menor que el alcance real del ataque: en cuanto el
+	/// acercamiento termina, {@link GuardAttack} puede golpear. Si ambos usaran
+	/// distancias distintas, el guardia se plantaría justo en la franja muerta
+	/// entre las dos y no volvería a moverse ni a atacar.
 	private double reach() {
-		Entity target = mob.getTarget();
-		if (target == null) {
-			return GuardTargeting.FIST_REACH;
-		}
-		GuardWeapon weapon = weaponOf(mob);
 		if (mob instanceof MobEmployee employee) {
-			return GuardTargeting.preferredDistance(employee, target, weapon);
+			double stop = GuardTargeting.approachStopDistance(employee);
+			// stop == 0 solo ocurre con un objetivo que no se puede atacar
+			// (un creeper sin arco): quedarse a distancia segura, nunca encima.
+			return stop > 0.0 ? stop : GuardTargeting.CREEPER_KEEP_DISTANCE;
 		}
 		return GuardTargeting.NORMAL_KEEP_DISTANCE;
-	}
-
-	private static GuardWeapon weaponOf(AgentMob mob) {
-		if (mob instanceof MobEmployee employee) {
-			GuardWeapon w = GuardJob.weaponOf(employee);
-			if (w != null) {
-				return w;
-			}
-		}
-		return GuardWeapon.NONE;
 	}
 }

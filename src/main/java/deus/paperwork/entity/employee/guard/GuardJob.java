@@ -80,21 +80,36 @@ public final class GuardJob implements EmployeeJob {
 			return;
 		}
 
+		if (mob.jobState() instanceof GuardJobState state) {
+			state.tickIgnore();
+		}
+
 		Entity target = mob.getTarget();
 		if (!GuardTargeting.canKeepTarget(mob, target)) {
 			target = GuardTargeting.findNearestHostile(mob).orElse(null);
 			mob.setTarget(target);
+		} else if (!GuardTargeting.inAttackRange(mob, target)) {
+			// Mientras se acerca, un hostil claramente más cercano (por ejemplo
+			// uno recién aparecido en su zona de trabajo) tiene prioridad sobre
+			// el que persigue: así no se queda clavado tras un mob inalcanzable.
+			Entity candidate = GuardTargeting.findNearestHostile(mob).orElse(null);
+			if (GuardTargeting.shouldSwitchTarget(mob, target, candidate)) {
+				target = candidate;
+				mob.setTarget(target);
+			}
 		}
 
 		GuardWeapon weapon = weaponOf(mob);
+		boolean hasTarget = target != null;
+		agent.sense(GuardAgent.GUARD_HAS_TARGET_INPUT, hasTarget ? 1.0 : 0.0);
 
 		if (target != null) {
-			double dist = target.distanceTo(mob);
 			boolean hasBow = weapon == GuardWeapon.BOW;
 			boolean hasArrows = hasArrows(mob);
-			// Ranged solo si tiene arco Y flechas. Un creeper obliga a distancia
-			// incluso sin arco (el guardia se aleja y, si tiene arco+flechas, dispara).
-			boolean ranged = (hasBow && hasArrows) || GuardTargeting.isCreeper(target);
+			// Ranged solo si tiene arco Y flechas. Un creeper sin arco ni
+			// flechas ni siquiera llega a ser objetivo (GuardTargeting lo
+			// filtra), así que todo creeper perseguido cae en modo distancia.
+			boolean ranged = hasBow && hasArrows;
 			agent.sense(GuardAgent.GUARD_MODE_INPUT, ranged ? 1.0 : 0.0);
 			agent.sense(GuardAgent.GUARD_DIST_INPUT,
 				GuardTargeting.preferredDistance(mob, target, weapon));
@@ -190,16 +205,18 @@ public final class GuardJob implements EmployeeJob {
 		return item == Items.TOOL_BOW;
 	}
 
-	/// Si un ítem es una espada (cualquier herramienta con daño contra entidades).
-	public static boolean isSword(ItemStack stack) {
-		if (stack == null || stack.getItem() == null) {
-			return false;
-		}
-		Item item = stack.getItem();
-		if (isBow(item)) {
-			return false;
-		}
-		return item.getDamageVsEntity(stack, null) > 0;
+	/// Si un ítem es una espada.
+	///
+	/// Solo las espadas reales de BTA cuentan. No se usa {@code getDamageVsEntity}
+	/// porque devuelve 1 por defecto para CUALQUIER ítem, lo que hacía que el
+	/// empleado se "tragara" el palo de asignación.
+	public static boolean isSword(Item item) {
+		return item == Items.TOOL_SWORD_WOOD
+			|| item == Items.TOOL_SWORD_STONE
+			|| item == Items.TOOL_SWORD_IRON
+			|| item == Items.TOOL_SWORD_GOLD
+			|| item == Items.TOOL_SWORD_DIAMOND
+			|| item == Items.TOOL_SWORD_STEEL;
 	}
 
 	// ------------------------------------------------------------------ flechas

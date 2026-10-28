@@ -15,6 +15,7 @@ import net.minecraft.core.data.registry.Registries;
 import net.minecraft.core.data.registry.recipe.entry.RecipeEntryFurnace;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
+import net.minecraft.core.world.pos.TilePos;
 import net.minecraft.core.world.pos.TilePosc;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,6 +70,11 @@ public class CookTask implements Task {
 	/// up on the current item (vanilla smelting takes 200 ticks).
 	private static final int SMELT_TIMEOUT_TICKS = 400;
 
+	/// How many raw items the chef puts into one furnace per trip. Small on
+	/// purpose: the batch is spread over the empty furnaces of the kitchen so
+	/// several of them smelt in parallel instead of filling a single one.
+	public static final int BATCH_PER_FURNACE = 8;
+
 	/// How close to a chest or cook station counts as being there.
 	private static final double ACTION_REACH = 1.5;
 
@@ -104,19 +110,31 @@ public class CookTask implements Task {
 
 	@Override
 	public void start() {
-		phase = Phase.SCAN_SOURCE;
-		currentTarget = null;
-		cookStationPos = null;
-		currentStationIsFurnace = false;
-		sizeWarned = false;
-		fuelChest = null;
-		smeltTicks = 0;
-		// Restore the last source/destination chests from the job state so an
-		// interrupted cook cycle can resume where it left off.
+		// Restore the interrupted cook cycle from the job state, if any.
 		if (mob.jobState() instanceof ChefJobState state) {
+			try {
+				phase = Phase.valueOf(state.cookPhase());
+			} catch (IllegalArgumentException e) {
+				phase = Phase.SCAN_SOURCE;
+			}
+			currentTarget = state.currentTarget().orElse(null);
+			cookStationPos = state.cookStationPos().orElse(null);
+			fuelChest = state.fuelChest().orElse(null);
+			smeltTicks = state.smeltTicks();
 			sourceChest = state.sourceChest().orElse(null);
 			destChest = state.destChest().orElse(null);
+		} else {
+			phase = Phase.SCAN_SOURCE;
+			currentTarget = null;
+			cookStationPos = null;
+			fuelChest = null;
+			smeltTicks = 0;
+			sourceChest = null;
+			destChest = null;
 		}
+		currentStationIsFurnace = false;
+		sizeWarned = false;
+		persistState();
 	}
 
 	@Override
@@ -133,15 +151,31 @@ public class CookTask implements Task {
 
 		switch (phase) {
 			case SCAN_SOURCE -> {
+				Paperwork.LOGGER.info("[Cook] SCAN_SOURCE cooked={} smeltable={} sourceChest={}", hasCookedInInventory(), hasSmeltableInInventory(), sourceChest);
 				if (hasCookedInInventory()) {
 					// Leftover cooked food from an interrupted cycle: deposit it
 					// before starting a new cook.
 					phase = Phase.SCAN_DEST;
+				persistState();
+					return TaskStatus.RUNNING;
+				}
+				// A finished result can always be collected, even when the chef
+				// is still carrying raw items: collect first so the furnaces do
+				// not sit full while the chef keeps loading more.
+				TilePosc ready = nearestFurnaceWithResult(area, null);
+				if (ready != null) {
+					cookStationPos = ready;
+					currentStationIsFurnace = true;
+					currentTarget = ready;
+					phase = Phase.MOVE_TO_COOK;
+					persistState();
+					mob.navigateTo(ready.x(), ready.y(), ready.z());
 					return TaskStatus.RUNNING;
 				}
 				if (hasSmeltableInInventory()) {
-					// Already holding raw ingredients: skip to the cook station.
+					// Already holding raw ingredients: load the next free furnace.
 					phase = Phase.SCAN_COOK_STATION;
+				persistState();
 					return TaskStatus.RUNNING;
 				}
 				TilePosc loadedFurnace = nearestLoadedFurnace(area);
@@ -152,12 +186,14 @@ public class CookTask implements Task {
 					currentStationIsFurnace = true;
 					currentTarget = loadedFurnace;
 					phase = Phase.MOVE_TO_COOK;
+				persistState();
 					mob.navigateTo(loadedFurnace.x(), loadedFurnace.y(), loadedFurnace.z());
 					return TaskStatus.RUNNING;
 				}
 				if (sourceChest != null && chestHasSmeltable(sourceChest)) {
 					currentTarget = sourceChest;
 					phase = Phase.MOVE_TO_SOURCE;
+				persistState();
 					mob.navigateTo(sourceChest.x(), sourceChest.y(), sourceChest.z());
 					return TaskStatus.RUNNING;
 				}
@@ -166,10 +202,12 @@ public class CookTask implements Task {
 					Paperwork.LOGGER.info("[Cook] no source chest with smeltable items in area");
 					return TaskStatus.FAILURE;
 				}
+				Paperwork.LOGGER.info("[Cook] source chest selected at {}", source);
 				sourceChest = source;
 				persistSourceChest(sourceChest);
 				currentTarget = sourceChest;
 				phase = Phase.MOVE_TO_SOURCE;
+				persistState();
 				mob.navigateTo(sourceChest.x(), sourceChest.y(), sourceChest.z());
 				return TaskStatus.RUNNING;
 			}
@@ -180,6 +218,7 @@ public class CookTask implements Task {
 					mob.stopMoving();
 					currentTarget = null;
 					phase = Phase.TAKE_RAW;
+				persistState();
 				}
 				return TaskStatus.RUNNING;
 			}
@@ -198,13 +237,33 @@ public class CookTask implements Task {
 					Paperwork.LOGGER.info("[Cook] source chest at {} has no smeltable item", sourceChest);
 					return TaskStatus.FAILURE;
 				}
+				Paperwork.LOGGER.info("[Cook] took {} x{} from source chest", taken.getItem(), taken.stackSize);
 				mob.inventory.insertItem(taken);
 				chest.setChanged();
 				phase = Phase.SCAN_COOK_STATION;
+				persistState();
 				return TaskStatus.RUNNING;
 			}
 			case SCAN_COOK_STATION -> {
-				TilePosc station = nearestCookStation(area);
+				ItemStack rawHint = firstSmeltableInInventory();
+				// Prefer an empty furnace so the raw is spread over the kitchen;
+				// only fall back to a partially filled one when there is no empty
+				// furnace left.
+				TilePosc station = nearestEmptyFurnace(area, null);
+				if (station == null) {
+					station = nearestAvailableCookStation(area, rawHint);
+				}
+				if (station == null) {
+					// No furnace with free space: prefer an existing furnace to
+					// wait on it, and only fall back to a workbench if there is
+					// no furnace at all.
+					TilePosc furnace = nearestMatching(area, this::isFurnace);
+					if (furnace != null) {
+						station = furnace;
+					} else {
+						station = nearestMatching(area, p -> mob.world.getBlockType(p).id() == Blocks.WORKBENCH.id());
+					}
+				}
 				if (station == null) {
 					Paperwork.LOGGER.info("[Cook] no furnace or workbench in area");
 					return TaskStatus.FAILURE;
@@ -213,6 +272,7 @@ public class CookTask implements Task {
 				currentStationIsFurnace = isFurnace(station);
 				currentTarget = station;
 				phase = Phase.MOVE_TO_COOK;
+				persistState();
 				mob.navigateTo(station.x(), station.y(), station.z());
 				return TaskStatus.RUNNING;
 			}
@@ -223,6 +283,7 @@ public class CookTask implements Task {
 					mob.stopMoving();
 					currentTarget = null;
 					phase = Phase.REFUEL_CHECK;
+				persistState();
 				}
 				return TaskStatus.RUNNING;
 			}
@@ -231,6 +292,7 @@ public class CookTask implements Task {
 				if (!currentStationIsFurnace) {
 					// Workbench does not need fuel: proceed to cook.
 					phase = Phase.COOKING;
+				persistState();
 					return TaskStatus.RUNNING;
 				}
 				TileEntityFurnace furnace = getFurnace(cookStationPos);
@@ -240,12 +302,14 @@ public class CookTask implements Task {
 						// There is already something to collect: no need to
 						// refuel first.
 						phase = Phase.COOKING;
+				persistState();
 						return TaskStatus.RUNNING;
 					}
 				}
 				if (furnaceHasFuel(cookStationPos)) {
 					// Furnace already has fuel: proceed to cook.
 					phase = Phase.COOKING;
+				persistState();
 					return TaskStatus.RUNNING;
 				}
 				// Furnace needs fuel: look for a chest with coal.
@@ -257,6 +321,7 @@ public class CookTask implements Task {
 				currentTarget = fuelSource;
 				fuelChest = fuelSource;
 				phase = Phase.SCAN_FUEL_SOURCE;
+				persistState();
 				return TaskStatus.RUNNING;
 			}
 			case SCAN_FUEL_SOURCE -> {
@@ -266,6 +331,7 @@ public class CookTask implements Task {
 					mob.stopMoving();
 					currentTarget = null;
 					phase = Phase.TAKE_FUEL;
+				persistState();
 				}
 				return TaskStatus.RUNNING;
 			}
@@ -291,6 +357,7 @@ public class CookTask implements Task {
 				if (cookStationPos == null) return TaskStatus.FAILURE;
 				currentTarget = cookStationPos;
 				phase = Phase.REFUEL_FURNACE;
+				persistState();
 				mob.navigateTo(cookStationPos.x(), cookStationPos.y(), cookStationPos.z());
 				return TaskStatus.RUNNING;
 			}
@@ -324,31 +391,94 @@ public class CookTask implements Task {
 				}
 				furnace.setChanged();
 				phase = Phase.COOKING;
+				persistState();
 				return TaskStatus.RUNNING;
 			}
 			case COOKING -> {
 				TileEntityFurnace furnace = cookStationPos != null ? getFurnace(cookStationPos) : null;
+				Paperwork.LOGGER.info("[Cook] COOKING furnace={} ingredient={} result={} rawHint={}", furnace != null, furnace == null ? null : furnace.getItem(FURNACE_SLOT_INGREDIENT), furnace == null ? null : furnace.getItem(FURNACE_SLOT_RESULT), firstSmeltableInInventory());
 				if (furnace != null) {
 					// Real furnace: leave one smeltable item in the ingredient
 					// slot and let the world smelt it.
 					ItemStack result = furnace.getItem(FURNACE_SLOT_RESULT);
 					if (result != null && result.stackSize > 0) {
 						takeFurnaceResult(furnace);
+						// Recoge también los demás hornos que ya terminaron antes
+						// de ir al cofre de destino.
+						TilePosc more = nearestFurnaceWithResult(area, cookStationPos);
+						if (more != null) {
+							cookStationPos = more;
+							currentStationIsFurnace = true;
+							currentTarget = more;
+							phase = Phase.MOVE_TO_COOK;
+							persistState();
+							mob.navigateTo(more.x(), more.y(), more.z());
+							return TaskStatus.RUNNING;
+						}
 						phase = Phase.SCAN_DEST;
+				persistState();
 						return TaskStatus.RUNNING;
 					}
 					ItemStack ingredient = furnace.getItem(FURNACE_SLOT_INGREDIENT);
+					ItemStack rawHint = firstSmeltableInInventory();
+
+					// Nothing to insert: just wait for this furnace to finish.
+					if (rawHint == null) {
+						return TaskStatus.RUNNING;
+					}
+
+					// If the current furnace cannot accept more of this raw item,
+					// try another furnace that still has space before giving up.
+					boolean canAccept = (ingredient == null || ingredient.stackSize <= 0)
+						|| (ingredient.getItem().equals(rawHint.getItem())
+							&& ingredient.stackSize < ingredient.getMaxStackSize());
+					if (!canAccept) {
+						TilePosc next = nearestAvailableCookStation(area, rawHint);
+						if (next != null && !next.equals(cookStationPos)) {
+							cookStationPos = next;
+							currentTarget = next;
+							phase = Phase.MOVE_TO_COOK;
+				persistState();
+							mob.navigateTo(next.x(), next.y(), next.z());
+							return TaskStatus.RUNNING;
+						}
+						// No furnace with space: wait for this one to finish.
+						return TaskStatus.RUNNING;
+					}
+
 					if (ingredient == null || ingredient.stackSize <= 0) {
-						ItemStack raw = removeSmeltableFromInventory();
+						// Reparte el crudo: sólo un batch pequeño por horno para
+						// que los demás hornos vacíos también reciban trabajo.
+						ItemStack raw = removeSmeltableUpTo(BATCH_PER_FURNACE);
 						if (raw == null) {
-							Paperwork.LOGGER.info("[Cook] no smeltable item in inventory to cook");
+							Paperwork.LOGGER.info("[Cook] no smeltable item in inventory to cook (rawHint={})", rawHint);
+							phase = Phase.SCAN_SOURCE;
+							persistState();
 							return TaskStatus.FAILURE;
 						}
+						Paperwork.LOGGER.info("[Cook] inserting {} x{} into furnace", raw.getItem(), raw.stackSize);
 						furnace.setItem(FURNACE_SLOT_INGREDIENT, raw);
 						furnace.setChanged();
+					} else if (rawHint != null && ingredient.getItem().equals(rawHint.getItem())
+							&& ingredient.stackSize < ingredient.getMaxStackSize()) {
+						// Top up the ingredient slot, but only a batch per trip.
+						int space = batchToInsert(rawHint.stackSize,
+							ingredient.getMaxStackSize() - ingredient.stackSize);
+						ItemStack raw = removeSmeltableUpTo(space);
+						if (raw != null) {
+							ingredient.stackSize += raw.stackSize;
+							furnace.setItem(FURNACE_SLOT_INGREDIENT, ingredient);
+							furnace.setChanged();
+						}
 					}
 					smeltTicks = 0;
-					phase = Phase.WAIT_FOR_SMELT;
+					// Si aún queda crudo y hay otro horno vacío, ve a llenarlo
+					// antes de esperar: varios hornos cuecen en paralelo.
+					TilePosc nextEmpty = hasSmeltableInInventory()
+						? nearestEmptyFurnace(area, cookStationPos)
+						: null;
+					phase = nextEmpty != null ? Phase.SCAN_COOK_STATION : Phase.WAIT_FOR_SMELT;
+				persistState();
 					return TaskStatus.RUNNING;
 				}
 				// Workbench station: no real smelting, produce the recipe
@@ -356,6 +486,8 @@ public class CookTask implements Task {
 				ItemStack raw = removeSmeltableFromInventory();
 				if (raw == null) {
 					Paperwork.LOGGER.info("[Cook] no smeltable item in inventory to cook");
+					phase = Phase.SCAN_SOURCE;
+					persistState();
 					return TaskStatus.FAILURE;
 				}
 				ItemStack cooked = furnaceResultFor(raw);
@@ -364,6 +496,7 @@ public class CookTask implements Task {
 				markCooked(cooked);
 				mob.inventory.insertItem(cooked);
 				phase = Phase.SCAN_DEST;
+				persistState();
 				return TaskStatus.RUNNING;
 			}
 			case WAIT_FOR_SMELT -> {
@@ -377,8 +510,42 @@ public class CookTask implements Task {
 				if (result != null && result.stackSize > 0) {
 					takeFurnaceResult(furnace);
 					phase = Phase.SCAN_DEST;
+				persistState();
 					return TaskStatus.RUNNING;
 				}
+
+				// Otro horno ya terminó: ve a recogerlo (paralelismo).
+				TilePosc ready = nearestFurnaceWithResult(area, cookStationPos);
+				if (ready != null) {
+					cookStationPos = ready;
+					currentStationIsFurnace = true;
+					currentTarget = ready;
+					smeltTicks = 0;
+					phase = Phase.MOVE_TO_COOK;
+					persistState();
+					mob.navigateTo(ready.x(), ready.y(), ready.z());
+					return TaskStatus.RUNNING;
+				}
+
+				// Aún llevamos crudo y hay un horno vacío: cárgalo mientras
+				// éste cuece, en vez de esperar de brazos cruzados.
+				if (hasSmeltableInInventory()) {
+					TilePosc empty = nearestEmptyFurnace(area, cookStationPos);
+					if (empty != null) {
+						phase = Phase.SCAN_COOK_STATION;
+						persistState();
+						return TaskStatus.RUNNING;
+					}
+				}
+
+				// El horno actual no tiene nada: no hay nada que esperar.
+				ItemStack ingredient = furnace.getItem(FURNACE_SLOT_INGREDIENT);
+				if (ingredient == null || ingredient.stackSize <= 0) {
+					phase = Phase.SCAN_SOURCE;
+					persistState();
+					return TaskStatus.RUNNING;
+				}
+
 				smeltTicks++;
 				if (smeltTicks > SMELT_TIMEOUT_TICKS) {
 					Paperwork.LOGGER.info("[Cook] furnace at {} did not smelt the item in time", cookStationPos);
@@ -391,22 +558,27 @@ public class CookTask implements Task {
 					}
 					return TaskStatus.FAILURE;
 				}
+				persistState();
 				return TaskStatus.RUNNING;
 			}
 			case SCAN_DEST -> {
-				TilePosc dest = (destChest != null && !destChest.equals(sourceChest))
+				TilePosc dest = (destChest != null && !destChest.equals(sourceChest)
+						&& !isSameDoubleChest(sourceChest, destChest)
+						&& !positionHasSmeltable(destChest))
 					? destChest
 					: nearestOtherChest(area, sourceChest);
 				if (dest == null) {
 					// No destination chest yet: keep the cooked food in the
 					// inventory and wait until one appears.
 					phase = Phase.WAITING_FOR_DEST;
+				persistState();
 					return TaskStatus.RUNNING;
 				}
 				destChest = dest;
 				persistDestChest(destChest);
 				currentTarget = destChest;
 				phase = Phase.MOVE_TO_DEST;
+				persistState();
 				mob.navigateTo(destChest.x(), destChest.y(), destChest.z());
 				return TaskStatus.RUNNING;
 			}
@@ -417,6 +589,7 @@ public class CookTask implements Task {
 					persistDestChest(destChest);
 					currentTarget = destChest;
 					phase = Phase.MOVE_TO_DEST;
+				persistState();
 					mob.navigateTo(destChest.x(), destChest.y(), destChest.z());
 				}
 				return TaskStatus.RUNNING;
@@ -428,6 +601,7 @@ public class CookTask implements Task {
 					mob.stopMoving();
 					currentTarget = null;
 					phase = Phase.DEPOSIT;
+				persistState();
 				}
 				return TaskStatus.RUNNING;
 			}
@@ -435,17 +609,30 @@ public class CookTask implements Task {
 				if (destChest == null) return TaskStatus.FAILURE;
 				TileEntityChest chest = MobWorldAccess.getChest(mob.world, destChest);
 				if (chest == null) return TaskStatus.FAILURE;
-				ItemStack cooked = removeCookedFromInventory();
+				ItemStack cooked = removeCookedStackFromInventory();
 				if (cooked == null) return TaskStatus.FAILURE;
 				insertIntoChest(chest, cooked);
 				chest.setChanged();
 				phase = Phase.SCAN_SOURCE;
+				persistState();
 				cookStationPos = null;
 				currentStationIsFurnace = false;
 				return TaskStatus.RUNNING;
 			}
 		}
 		return TaskStatus.FAILURE;
+	}
+
+	private void persistState() {
+		if (mob.jobState() instanceof ChefJobState state) {
+			state.setCookPhase(phase.name());
+			state.setCurrentTarget(currentTarget);
+			state.setCookStationPos(cookStationPos);
+			state.setFuelChest(fuelChest);
+			state.setSmeltTicks(smeltTicks);
+			state.setSourceChest(sourceChest);
+			state.setDestChest(destChest);
+		}
 	}
 
 	@Override
@@ -620,6 +807,43 @@ public class CookTask implements Task {
 		return null;
 	}
 
+	/// Removes up to {@code amount} units of the first smeltable stack from the
+	/// inventory. Used to fill several furnaces with a small batch each instead
+	/// of dumping the whole stack into one.
+	@Nullable
+	private ItemStack removeSmeltableUpTo(int amount) {
+		if (amount <= 0) return null;
+		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
+			ItemStack stack = mob.inventory.getItem(i);
+			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
+				int take = Math.min(amount, stack.stackSize);
+				ItemStack part = stack.copy();
+				part.stackSize = take;
+				stack.stackSize -= take;
+				if (stack.stackSize <= 0) {
+					mob.inventory.setItem(i, null);
+				}
+				return part;
+			}
+		}
+		return null;
+	}
+
+	/// How many raw items to put into one furnace: never more than the batch
+	/// per furnace and never more than the free space of its ingredient slot.
+	/// Pure so it can be tested without a World.
+	public static int batchToInsert(int available, int freeSpace) {
+		return Math.max(0, Math.min(Math.min(available, freeSpace), BATCH_PER_FURNACE));
+	}
+
+	/// Whether a furnace is empty (nothing waiting to smelt and nothing to
+	/// collect). Pure so it can be tested without a World.
+	public static boolean isFurnaceEmpty(@Nullable ItemStack ingredient, @Nullable ItemStack result) {
+		boolean noIngredient = ingredient == null || ingredient.stackSize <= 0;
+		boolean noResult = result == null || result.stackSize <= 0;
+		return noIngredient && noResult;
+	}
+
 	/// Removes one piece of coal from the inventory.
 	@Nullable
 	private ItemStack removeCoalFromInventory() {
@@ -654,6 +878,30 @@ public class CookTask implements Task {
 		}
 		// Tolerant fallback: take any item if none is explicitly marked cooked.
 		return removeOneFromInventory();
+	}
+
+	/// Removes the whole stack of cooked food from the inventory, so it can be
+	/// deposited in one go (up to the max stack size of the item).
+	@Nullable
+	private ItemStack removeCookedStackFromInventory() {
+		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
+			ItemStack stack = mob.inventory.getItem(i);
+			if (stack != null && stack.stackSize > 0 && isCooked(stack)) {
+				ItemStack copy = stack.copy();
+				mob.inventory.setItem(i, null);
+				return copy;
+			}
+		}
+		// Tolerant fallback: take any stack if none is explicitly marked cooked.
+		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
+			ItemStack stack = mob.inventory.getItem(i);
+			if (stack != null && stack.stackSize > 0) {
+				ItemStack copy = stack.copy();
+				mob.inventory.setItem(i, null);
+				return copy;
+			}
+		}
+		return null;
 	}
 
 	/// Removes one unit of the first item stack from the inventory (any kind).
@@ -696,28 +944,34 @@ public class CookTask implements Task {
 		for (int i = 0; i < chest.getContainerSize(); i++) {
 			ItemStack stack = chest.getItem(i);
 			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
+				// Take the whole stack at once (up to its max stack size) so
+				// the chef does not ferry one item per trip.
 				ItemStack part = stack.copy();
-				part.stackSize = 1;
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					chest.setItem(i, null);
-				}
+				chest.setItem(i, null);
 				return part;
 			}
 		}
 		return null;
 	}
 
-	/// Moves one unit from the furnace result slot into the chef's inventory.
+	/// Moves the furnace result into the chef's inventory in one go (whatever
+	/// fits), marking it as cooked. Keeps any overflow in the furnace.
 	private void takeFurnaceResult(TileEntityFurnace furnace) {
 		ItemStack result = furnace.getItem(FURNACE_SLOT_RESULT);
 		if (result == null || result.stackSize <= 0) return;
+
+		int before = result.stackSize;
 		ItemStack part = result.copy();
-		part.stackSize = 1;
-		result.stackSize--;
-		furnace.setItem(FURNACE_SLOT_RESULT, result.stackSize <= 0 ? null : result);
 		markCooked(part);
 		mob.inventory.insertItem(part);
+
+		int moved = before - part.stackSize;
+		if (moved <= 0) {
+			// The inventory is full: leave the result in the furnace.
+			return;
+		}
+		result.stackSize -= moved;
+		furnace.setItem(FURNACE_SLOT_RESULT, result.stackSize <= 0 ? null : result);
 		furnace.setChanged();
 	}
 
@@ -771,6 +1025,22 @@ public class CookTask implements Task {
 	private boolean chestHasSmeltable(TilePosc pos) {
 		TileEntityChest chest = MobWorldAccess.getChest(mob.world, pos);
 		return chest != null && chestHasSmeltable(chest);
+	}
+
+	/// Whether a chest position (or the other half of its double chest) holds
+	/// raw/smelted items. Double chests share a physical block but have two
+	/// separate inventories, so the neighbour half must be checked too.
+	private boolean positionHasSmeltable(TilePosc pos) {
+		if (chestHasSmeltable(pos)) return true;
+		if (pos == null) return false;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				if (Math.abs(dx) + Math.abs(dz) != 1) continue;
+				TilePosc neighbour = new TilePos(pos.x() + dx, pos.y(), pos.z() + dz);
+				if (chestHasSmeltable(neighbour)) return true;
+			}
+		}
+		return false;
 	}
 
 	private static boolean chestHasSmeltable(TileEntityChest chest) {
@@ -884,6 +1154,70 @@ public class CookTask implements Task {
 		return nearestMatching(area, p -> mob.world.getBlockType(p).id() == Blocks.WORKBENCH.id());
 	}
 
+	/// The nearest furnace that still has room for more of the given raw item
+	/// (empty ingredient slot, or same item with free space). Workbenches are
+	/// not considered here because they do not queue items.
+	private TilePosc nearestAvailableCookStation(PoscArea.Area2D area, ItemStack rawHint) {
+		TilePosc best = null;
+		double bestDist = Double.MAX_VALUE;
+		double mx = mob.x, mz = mob.z;
+		for (TilePosc p : MobWorldAccess.getBlocksInArea3D(area)) {
+			if (!isFurnace(p)) continue;
+			TileEntityFurnace furnace = getFurnace(p);
+			if (furnace == null) continue;
+			ItemStack result = furnace.getItem(FURNACE_SLOT_RESULT);
+			if (result != null && result.stackSize > 0) continue; // collect first
+			ItemStack ingredient = furnace.getItem(FURNACE_SLOT_INGREDIENT);
+			boolean hasSpace = (ingredient == null || ingredient.stackSize <= 0)
+				|| (rawHint != null && ingredient.getItem().equals(rawHint.getItem())
+					&& ingredient.stackSize < ingredient.getMaxStackSize());
+			if (!hasSpace) continue;
+			double dx = p.x() + 0.5 - mx;
+			double dz = p.z() + 0.5 - mz;
+			double dist = dx * dx + dz * dz;
+			if (dist < bestDist) {
+				bestDist = dist;
+				best = p;
+			}
+		}
+		return best;
+	}
+
+	/// The nearest completely empty furnace (no ingredient, no result), skipping
+	/// {@code exclude}. These are the ones filled first, so the raw batch is
+	/// spread over the whole kitchen and several furnaces smelt in parallel.
+	private TilePosc nearestEmptyFurnace(PoscArea.Area2D area, @Nullable TilePosc exclude) {
+		return nearestMatching(area, p -> {
+			if (exclude != null && p.equals(exclude)) return false;
+			if (!isFurnace(p)) return false;
+			TileEntityFurnace furnace = getFurnace(p);
+			return furnace != null
+				&& isFurnaceEmpty(furnace.getItem(FURNACE_SLOT_INGREDIENT), furnace.getItem(FURNACE_SLOT_RESULT));
+		});
+	}
+
+	/// The nearest furnace with something to collect, skipping {@code exclude}.
+	private TilePosc nearestFurnaceWithResult(PoscArea.Area2D area, @Nullable TilePosc exclude) {
+		return nearestMatching(area, p -> {
+			if (exclude != null && p.equals(exclude)) return false;
+			if (!isFurnace(p)) return false;
+			TileEntityFurnace furnace = getFurnace(p);
+			ItemStack result = furnace == null ? null : furnace.getItem(FURNACE_SLOT_RESULT);
+			return result != null && result.stackSize > 0;
+		});
+	}
+
+	/// The first smeltable stack currently in the chef's inventory, or null.
+	private ItemStack firstSmeltableInInventory() {
+		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
+			ItemStack stack = mob.inventory.getItem(i);
+			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
+				return stack;
+			}
+		}
+		return null;
+	}
+
 	private TilePosc nearestMatching(PoscArea.Area2D area, java.util.function.Predicate<TilePosc> matches) {
 		TilePosc best = null;
 		double bestDist = Double.MAX_VALUE;
@@ -902,22 +1236,40 @@ public class CookTask implements Task {
 	}
 
 	private TilePosc nearestOtherChest(PoscArea.Area2D area, TilePosc exclude) {
-		TilePosc best = null;
-		double bestDist = Double.MAX_VALUE;
+		// Prefer a chest that does not hold raw/smelted items, so cooked food
+		// is not mixed with raw ingredients. Fall back to any other chest.
+		TilePosc bestClean = null;
+		double bestCleanDist = Double.MAX_VALUE;
+		TilePosc bestAny = null;
+		double bestAnyDist = Double.MAX_VALUE;
 		double mx = mob.x, mz = mob.z;
 		for (TilePosc p : MobWorldAccess.getBlocksInArea3D(area)) {
-			if (exclude != null && p.equals(exclude)) continue;
+			if (exclude != null && (p.equals(exclude) || isSameDoubleChest(exclude, p))) continue;
 			TileEntityChest chest = MobWorldAccess.getChest(mob.world, p);
 			if (chest == null) continue;
 			double dx = p.x() + 0.5 - mx;
 			double dz = p.z() + 0.5 - mz;
 			double dist = dx * dx + dz * dz;
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = p;
+			boolean hasRaw = positionHasSmeltable(p);
+			if (!hasRaw && dist < bestCleanDist) {
+				bestCleanDist = dist;
+				bestClean = p;
+			}
+			if (dist < bestAnyDist) {
+				bestAnyDist = dist;
+				bestAny = p;
 			}
 		}
-		return best;
+		return bestClean != null ? bestClean : bestAny;
+	}
+
+	/// Whether two positions are the two halves of the same double chest.
+	private static boolean isSameDoubleChest(TilePosc a, TilePosc b) {
+		if (a == null || b == null) return false;
+		if (a.y() != b.y()) return false;
+		int dx = Math.abs(a.x() - b.x());
+		int dz = Math.abs(a.z() - b.z());
+		return (dx == 1 && dz == 0) || (dx == 0 && dz == 1);
 	}
 
 	private void persistSourceChest(TilePosc pos) {

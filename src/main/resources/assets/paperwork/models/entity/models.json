@@ -45,7 +45,12 @@
 
       "farmer_bag": "geometry.paperwork.accessories.farmer_bag",
 
-      "toque": "geometry.paperwork.accessories.hat.toque"
+      "toque": "geometry.paperwork.accessories.hat.toque",
+
+      "armor.boots":{"model":"geometry.humanoid.armor.boots", "inflation": 1},
+      "armor.leggings":{"model":"geometry.humanoid.armor.leggings", "inflation": 0.5},
+      "armor.chestplate":{"model":"geometry.humanoid.armor.chestplate", "inflation": 1},
+      "armor.helmet":{"model":"geometry.humanoid.armor.helmet", "inflation": 1}
     },
 
     "paperwork:employee_farmer": {

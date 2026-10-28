@@ -20,6 +20,11 @@ public class ChefJobState extends EmployeeJobState {
 	public static final String NBT_WORK_AREA = "WorkArea";
 	public static final String NBT_SOURCE_CHEST = "SourceChest";
 	public static final String NBT_DEST_CHEST = "DestChest";
+	public static final String NBT_COOK_PHASE = "CookPhase";
+	public static final String NBT_COOK_STATION = "CookStation";
+	public static final String NBT_CURRENT_TARGET = "CurrentTarget";
+	public static final String NBT_FUEL_CHEST = "FuelChest";
+	public static final String NBT_SMELT_TICKS = "SmeltTicks";
 
 	private static final String NBT_A = "A";
 	private static final String NBT_B = "B";
@@ -37,6 +42,21 @@ public class ChefJobState extends EmployeeJobState {
 	/// The last chest the chef deposited cooked food into (never the same as
 	/// sourceChest).
 	private Optional<TilePosc> destChest = Optional.empty();
+
+	/// The phase the cook task was in when it was interrupted.
+	private String cookPhase = "SCAN_SOURCE";
+
+	/// The cook station the chef is currently using.
+	private Optional<TilePosc> cookStationPos = Optional.empty();
+
+	/// The chest or station the chef is currently walking to.
+	private Optional<TilePosc> currentTarget = Optional.empty();
+
+	/// The chest the chef is taking coal from.
+	private Optional<TilePosc> fuelChest = Optional.empty();
+
+	/// Ticks spent waiting for the current furnace to finish smelting.
+	private int smeltTicks = 0;
 
 	/// A fresh state with a workplace already assigned.
 	public static ChefJobState withWorkArea(PoscArea.Area2D area) {
@@ -77,6 +97,29 @@ public class ChefJobState extends EmployeeJobState {
 		this.destChest = Optional.empty();
 	}
 
+	/// The phase the cook task was in.
+	public String cookPhase() { return cookPhase; }
+	public void setCookPhase(String phase) { this.cookPhase = phase == null ? "SCAN_SOURCE" : phase; }
+
+	/// The cook station the chef is currently using.
+	public Optional<TilePosc> cookStationPos() { return cookStationPos; }
+	public void setCookStationPos( TilePosc pos) { this.cookStationPos = Optional.ofNullable(pos); }
+	public void clearCookStationPos() { this.cookStationPos = Optional.empty(); }
+
+	/// The chest or station the chef is currently walking to.
+	public Optional<TilePosc> currentTarget() { return currentTarget; }
+	public void setCurrentTarget( TilePosc pos) { this.currentTarget = Optional.ofNullable(pos); }
+	public void clearCurrentTarget() { this.currentTarget = Optional.empty(); }
+
+	/// The chest the chef is taking coal from.
+	public Optional<TilePosc> fuelChest() { return fuelChest; }
+	public void setFuelChest( TilePosc pos) { this.fuelChest = Optional.ofNullable(pos); }
+	public void clearFuelChest() { this.fuelChest = Optional.empty(); }
+
+	/// Ticks spent waiting for the current furnace to finish smelting.
+	public int smeltTicks() { return smeltTicks; }
+	public void setSmeltTicks(int ticks) { this.smeltTicks = ticks; }
+
 	// ------------------------------------------------------------------ NBT
 
 	@Override
@@ -97,6 +140,23 @@ public class ChefJobState extends EmployeeJobState {
 			writePos(chestTag, NBT_X, pos);
 			tag.putCompound(NBT_DEST_CHEST, chestTag);
 		});
+		tag.putString(NBT_COOK_PHASE, cookPhase);
+		cookStationPos.ifPresent(pos -> {
+			CompoundTag t = new CompoundTag();
+			writePos(t, NBT_X, pos);
+			tag.putCompound(NBT_COOK_STATION, t);
+		});
+		currentTarget.ifPresent(pos -> {
+			CompoundTag t = new CompoundTag();
+			writePos(t, NBT_X, pos);
+			tag.putCompound(NBT_CURRENT_TARGET, t);
+		});
+		fuelChest.ifPresent(pos -> {
+			CompoundTag t = new CompoundTag();
+			writePos(t, NBT_X, pos);
+			tag.putCompound(NBT_FUEL_CHEST, t);
+		});
+		tag.putInt(NBT_SMELT_TICKS, smeltTicks);
 	}
 
 	@Override
@@ -104,6 +164,11 @@ public class ChefJobState extends EmployeeJobState {
 		workArea = Optional.empty();
 		sourceChest = Optional.empty();
 		destChest = Optional.empty();
+		cookPhase = "SCAN_SOURCE";
+		cookStationPos = Optional.empty();
+		currentTarget = Optional.empty();
+		fuelChest = Optional.empty();
+		smeltTicks = 0;
 
 		if (tag == null) {
 			return;
@@ -133,6 +198,29 @@ public class ChefJobState extends EmployeeJobState {
 				readPos(chestTag, NBT_X).ifPresent(this::setDestChest);
 			}
 		}
+
+		cookPhase = tag.containsKey(NBT_COOK_PHASE) ? tag.getString(NBT_COOK_PHASE) : "SCAN_SOURCE";
+		if (cookPhase == null || cookPhase.isBlank()) cookPhase = "SCAN_SOURCE";
+
+		cookStationPos = Optional.empty();
+		if (tag.containsKey(NBT_COOK_STATION)) {
+			CompoundTag t = tag.getCompound(NBT_COOK_STATION);
+			if (t != null) readPos(t, NBT_X).ifPresent(this::setCookStationPos);
+		}
+
+		currentTarget = Optional.empty();
+		if (tag.containsKey(NBT_CURRENT_TARGET)) {
+			CompoundTag t = tag.getCompound(NBT_CURRENT_TARGET);
+			if (t != null) readPos(t, NBT_X).ifPresent(this::setCurrentTarget);
+		}
+
+		fuelChest = Optional.empty();
+		if (tag.containsKey(NBT_FUEL_CHEST)) {
+			CompoundTag t = tag.getCompound(NBT_FUEL_CHEST);
+			if (t != null) readPos(t, NBT_X).ifPresent(this::setFuelChest);
+		}
+
+		smeltTicks = tag.containsKey(NBT_SMELT_TICKS) ? tag.getInteger(NBT_SMELT_TICKS) : 0;
 	}
 
 	private static void writePos(CompoundTag tag, String key, TilePosc pos) {

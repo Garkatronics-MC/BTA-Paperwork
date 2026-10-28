@@ -32,11 +32,12 @@ import java.util.Optional;
 public final class GuardAgent {
 
 	/// Inputs que el job escribe en el agente cada tick.
-	static final String GUARD_MODE_INPUT   = "guard_mode";   // 0 = melee, 1 = ranged
-	static final String GUARD_DIST_INPUT   = "guard_dist";   // distancia preferida al objetivo
+	static final String GUARD_MODE_INPUT       = "guard_mode";        // 0 = melee, 1 = ranged
+	static final String GUARD_DIST_INPUT       = "guard_dist";        // distancia preferida al objetivo
+	static final String GUARD_HAS_TARGET_INPUT = "guard_has_target";  // 1 = hay hostil, 0 = no hay
 
 	private static final Temperament TEMPERAMENT = buildTemperament();
-	private static final GoapPlanner PLANNER = buildPlanner();
+	private static final GoapPlanner PLANNER = MobEmployeeAgent.extendEmployeePlanner();
 	private static final DriveGoals GOALS = buildGoals();
 
 	private GuardAgent() {}
@@ -50,7 +51,7 @@ public final class GuardAgent {
 			new HighestPriorityProposalSelector(),
 			new ArbiterConfig(0.0, MobEmployeeAgent.WANDER)
 		);
-		TaskFactory<GoapAction> tasks = action -> guardTask(action, mob);
+		TaskFactory<GoapAction> tasks = action -> guardTask(action, mob, stations, stats);
 		Agent agent = new Agent(
 			psyche,
 			arbiter,
@@ -66,70 +67,77 @@ public final class GuardAgent {
 	}
 
 	/// Mapea una acción GOAP a su tarea. El guardia reusa las tareas de
-	/// empleado pero con reach y comportamiento adaptados a su arma.
-	private static deus.brainless.task.Task guardTask(GoapAction action, MobEmployee mob) {
+	/// empleado pero con reach y comportamiento adaptados a su arma; las
+	/// acciones que no son de pelea (comer, descansar) se delegan al empleado
+	/// base, para que hambre y fatiga no dejen al guardia sin plan.
+	private static deus.brainless.task.Task guardTask(
+		GoapAction action,
+		MobEmployee mob,
+		EmployeeStations stations,
+		EmployeeStats stats
+	) {
 		return switch (action.id()) {
 			case "approach" -> new GuardApproach(mob);
 			case "strike"   -> new GuardAttack(mob);
-			case "retreat"  -> new deus.brainless.task.behaviour.Flee(mob);
-			case "recover"  -> new deus.brainless.task.behaviour.Recover(mob, 60);
-			case "wander"   -> new deus.brainless.task.behaviour.Wander(mob);
-			default         -> deus.brainless.task.Tasks.waitFor(1);
+			default         -> MobEmployeeAgent.employeeTask(action, mob, stations, stats);
 		};
 	}
 
-	private static Temperament buildTemperament() {
+	/// Builds the guard temperament. Package-private so the drive selection can
+	/// be tested without a World (see GuardDriveTest).
+	static Temperament buildTemperament() {
 		Temperament t = MobEmployeeAgent.extendEmployeeTemplate();
 
 		t.inputs(in -> {
-			in.declare(GUARD_MODE_INPUT, 0.0);   // 0 = melee, 1 = ranged
-			in.declare(GUARD_DIST_INPUT, 3.0);   // distancia preferida al objetivo
+			in.declare(GUARD_MODE_INPUT, 0.0);        // 0 = melee, 1 = ranged
+			in.declare(GUARD_DIST_INPUT, 3.0);        // distancia preferida al objetivo
+			in.declare(GUARD_HAS_TARGET_INPUT, 0.0);  // no hostil por defecto
 		});
 
-		// Drive de pelea cuerpo a cuerpo: se activa cuando no hay amenaza de
-		// rango o el objetivo está muy cerca.
+		// Drive de pelea cuerpo a cuerpo: se activa con objetivo y modo melee.
+		// `add` resta el modo (1 - mode); `mul` lo apaga por completo cuando
+		// no hay objetivo, para que el fallback WANDER pueda mover al guardia.
 		t.layer("guard_melee", layer -> {
 			layer.mix("guard_melee")
-				.bias(1.0)                    // 1.0 cuando no hay modo
-				.mul(GUARD_MODE_INPUT, -1.0)  // resta el modo (0=melee, 1=ranged)
+				.bias(1.0)
+				.add(GUARD_MODE_INPUT, -1.0)      // 1 - mode (melee cuando mode=0)
+				.mul(GUARD_HAS_TARGET_INPUT, 1.0) // sin objetivo -> 0, deja vagar
 				.sigmoid(6)
 				.onHigh(PaperworkDrives.GUARD_MELEE);
 		});
 
-		// Drive de pelea a distancia: se activa cuando hay arco y el objetivo
-		// está lejos (o es un creeper, que obliga a distancia).
+		// Drive de pelea a distancia: se activa con objetivo y modo ranged
+		// (arco con flechas, o creeper).
 		t.layer("guard_ranged", layer -> {
 			layer.mix("guard_ranged")
-				.add(GUARD_MODE_INPUT, 1.0)   // 1 = ranged activo
+				.bias(0.0)
+				.add(GUARD_MODE_INPUT, 1.0)       // mode (ranged cuando mode=1)
+				.mul(GUARD_HAS_TARGET_INPUT, 1.0) // sin objetivo -> 0, deja vagar
 				.sigmoid(6)
 				.onHigh(PaperworkDrives.GUARD_RANGED);
 		});
 
-		return t;
-	}
+		// How much a wounded guard can still afford to ignore hunger in combat:
+		// a healthy guard keeps fighting, a badly hurt one lets hunger take over.
+		// It lives in a first layer so desire_eat (in the base "drives" layer)
+		// reads the value of THIS tick, not the previous one.
+		t.layerFirst("guard_survival", layer -> {
+			layer.mix("guard_combat_focus")
+				.add(GUARD_HAS_TARGET_INPUT, 1.0)
+				.mul("health", 1.0);
+		});
 
-	private static GoapPlanner buildPlanner() {
-		return new GoapPlanner()
-			.addAction(new GoapAction("approach",
-				s -> s.get("targetDist") > 0.05f,
-				s -> s.set("targetDist", Math.max(0f, s.get("targetDist") - 0.4f)),
-				s -> 1.0))
-			.addAction(new GoapAction("strike",
-				s -> s.get("targetDist") <= 0.05f && s.get("attacked") < 1f,
-				s -> s.set("attacked", 1f),
-				s -> 2.0))
-			.addAction(new GoapAction("retreat",
-				s -> s.get("fled") < 1f,
-				s -> s.set("fled", 1f),
-				s -> 1.0))
-			.addAction(new GoapAction("recover",
-				s -> s.get("fled") >= 1f && s.get("safe") < 1f,
-				s -> s.set("safe", 1f),
-				s -> 3.0))
-			.addAction(new GoapAction("wander",
-				s -> s.get("wandered") < 1f,
-				s -> s.set("wandered", 1f),
-				s -> 1.0));
+		// While there is a hostile nearby, combat outranks eating... while the
+		// guard is healthy. The suppression is proportional to health: as the
+		// guard gets hurt it weakens, so the base low_health urgency can make
+		// hunger win. A badly hurt guard goes to eat like any other employee
+		// instead of fighting to death (and, with it, never eating again).
+		t.edit("desire_eat").sub("guard_combat_focus", 0.5);
+
+		// Resting is still fully suppressed while there is a target.
+		t.edit("desire_rest").sub(GUARD_HAS_TARGET_INPUT, 3.0);
+
+		return t;
 	}
 
 	private static DriveGoals buildGoals() {
