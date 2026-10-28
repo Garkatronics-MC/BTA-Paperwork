@@ -1162,7 +1162,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		ItemStack piece = held.copy();
 		piece.stackSize = 1;
 		setItemInArmorSlot(shape, piece);
-		consumeOne(held, player);
+		consume(held, player, 1);
 
 		// The piece that was already worn is returned to the inventory or dropped.
 		if (previous != null && previous.stackSize > 0) {
@@ -1193,7 +1193,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 				return inventoryFull(player);
 			}
 			equipGuardWeapon(GuardWeapon.BOW, slot);
-			consumeOne(held, player);
+			consume(held, player, 1);
 			Paperwork.LOGGER.info("[Employee] guard {} equipped a bow", id);
 			if (!player.world.isClientSide) {
 				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a bow.");
@@ -1206,22 +1206,23 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 				return inventoryFull(player);
 			}
 			equipGuardWeapon(GuardWeapon.SWORD, slot);
-			consumeOne(held, player);
+			consume(held, player, 1);
 			Paperwork.LOGGER.info("[Employee] guard {} equipped a sword", id);
 			if (!player.world.isClientSide) {
 				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a sword.");
 			}
 			return true;
 		}
-		if (item == Items.AMMO_ARROW) {
-			int slot = putInInventory(held);
-			if (slot < 0) {
+		if (GuardJob.isArrow(item)) {
+			int stored = storeArrows(inventory, held);
+			if (stored <= 0) {
 				return inventoryFull(player);
 			}
-			consumeOne(held, player);
-			Paperwork.LOGGER.info("[Employee] guard {} got an arrow (slot {})", id, slot);
+			consume(held, player, stored);
+			Paperwork.LOGGER.info("[Employee] guard {} got {} arrow(s)", id, stored);
 			if (!player.world.isClientSide) {
-				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard got an arrow.");
+				player.sendMessage(TextFormatting.Base.GREEN,
+					"[Employee] guard got " + stored + (stored == 1 ? " arrow." : " arrows."));
 			}
 			return true;
 		}
@@ -1250,10 +1251,22 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		return -1;
 	}
 
-	/// Consumes one unit from the stack the player is holding, clearing the
-	/// player's slot when the stack empties.
-	private void consumeOne(ItemStack held, Player player) {
-		held.stackSize--;
+	/// Stores the arrows that fit into the employee inventory. Returns how many
+	/// were stored. The caller consumes that amount from the player's stack.
+	static int storeArrows(ContainerMob inventory, ItemStack held) {
+		if (inventory == null || held == null || held.stackSize <= 0) {
+			return 0;
+		}
+		// ContainerMob merges into existing stacks and fills empty slots, and
+		// mutates the copy it is given; that keeps the held stack intact for
+		// the caller to consume exactly what was stored.
+		return inventory.insertItem(held.copy());
+	}
+
+	/// Consumes {@code amount} units from the stack the player is holding,
+	/// clearing the player's slot when the stack empties.
+	private void consume(ItemStack held, Player player, int amount) {
+		held.stackSize -= amount;
 		if (held.stackSize <= 0) {
 			int slot = player.inventory.getCurrentSlot();
 			player.inventory.setItem(slot, null);

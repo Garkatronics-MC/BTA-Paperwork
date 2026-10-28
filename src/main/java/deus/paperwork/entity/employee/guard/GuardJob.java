@@ -221,6 +221,14 @@ public final class GuardJob implements EmployeeJob {
 
 	// ------------------------------------------------------------------ flechas
 
+	/// Si un ítem es una flecha.
+	public static boolean isArrow(Item item) {
+		return item == Items.AMMO_ARROW
+			|| item == Items.AMMO_ARROW_GOLD
+			|| item == Items.AMMO_ARROW_PURPLE
+			|| item == Items.AMMO_ARROW_FLAMING;
+	}
+
 	/// Si el guardia tiene al menos una flecha en su inventario.
 	public static boolean hasArrows(MobEmployee mob) {
 		if (mob == null) {
@@ -228,7 +236,7 @@ public final class GuardJob implements EmployeeJob {
 		}
 		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
 			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && stack.getItem() == Items.AMMO_ARROW) {
+			if (stack != null && stack.stackSize > 0 && isArrow(stack.getItem())) {
 				return true;
 			}
 		}
@@ -242,7 +250,7 @@ public final class GuardJob implements EmployeeJob {
 		}
 		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
 			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && stack.getItem() == Items.AMMO_ARROW) {
+			if (stack != null && stack.stackSize > 0 && isArrow(stack.getItem())) {
 				stack.stackSize--;
 				if (stack.stackSize <= 0) {
 					mob.inventory.setItem(i, null);

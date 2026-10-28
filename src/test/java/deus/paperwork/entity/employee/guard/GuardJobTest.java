@@ -132,6 +132,17 @@ class GuardJobTest {
 	// ------------------------------------------------------------------ flechas
 
 	@Test
+	@DisplayName("todos los tipos de flecha cuentan como flechas")
+	void recognizesEveryArrowType() {
+		assertTrue(GuardJob.isArrow(Items.AMMO_ARROW));
+		assertTrue(GuardJob.isArrow(Items.AMMO_ARROW_GOLD));
+		assertTrue(GuardJob.isArrow(Items.AMMO_ARROW_PURPLE));
+		assertTrue(GuardJob.isArrow(Items.AMMO_ARROW_FLAMING));
+		assertFalse(GuardJob.isArrow(Items.STICK));
+		assertFalse(GuardJob.isArrow(null));
+	}
+
+	@Test
 	@DisplayName("sin flechas, hasArrows devuelve false")
 	void noArrowsMeansNoArrows() {
 		// No hay mob real en el test puro: se verifica que el método existe y
