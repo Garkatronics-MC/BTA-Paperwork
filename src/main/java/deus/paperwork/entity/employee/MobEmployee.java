@@ -5,6 +5,7 @@ import deus.brainless.agent.Agent;
 import deus.brainless.agent.AgentMob;
 import deus.brainless.goap.GoapState;
 import deus.paperwork.Paperwork;
+import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
 import deus.paperwork.core.ai.tasks.Food;
 import deus.paperwork.entity.base.ContainerMob;
 import deus.paperwork.entity.base.MobWorldAccess;
@@ -1033,6 +1034,28 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 				}
 			}
 			return Optional.ofNullable(best);
+		}
+
+		/// A walkable spot to navigate to before eating: on top of the chest when
+		/// there is room above it, otherwise one of its horizontal neighbours.
+		/// The chest block itself is solid and cannot be a pathfinding target.
+		@Override
+		public Optional<TilePosc> approachTo(TilePosc chest) {
+			int[][] offsets = {
+				{0, 1, 0},
+				{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}
+			};
+			for (int[] offset : offsets) {
+				TilePos candidate = new TilePos(
+					chest.x() + offset[0],
+					chest.y() + offset[1],
+					chest.z() + offset[2]
+				);
+				if (EmployeeWalkValidator.isWalkable(world, candidate)) {
+					return Optional.of(candidate);
+				}
+			}
+			return Optional.of(chest);
 		}
 
 		@Override

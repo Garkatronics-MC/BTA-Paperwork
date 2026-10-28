@@ -8,6 +8,7 @@ import net.minecraft.core.block.BlockLogicFlower;
 import net.minecraft.core.block.tag.BlockTags;
 import net.minecraft.core.world.World;
 import net.minecraft.core.world.pos.TilePos;
+import net.minecraft.core.world.pos.TilePosc;
 
 public class EmployeeWalkValidator implements ValidationProcessor {
 
@@ -47,6 +48,23 @@ public class EmployeeWalkValidator implements ValidationProcessor {
 		boolean water = current.hasTag(BlockTags.IS_WATER) || below.hasTag(BlockTags.IS_WATER);
 
 		return currentPassable && headPassable && hasFloor && !lava && !water;
+	}
+
+	/// World-backed variant for callers that have a position but no blocks
+	/// (for example, choosing the tile next to a chest).
+	public static boolean isWalkable(World world, TilePosc feet) {
+		if (world == null || feet == null) {
+			return false;
+		}
+		int x = feet.x();
+		int y = feet.y();
+		int z = feet.z();
+		return isWalkable(
+			world.getBlockType(new TilePos(x, y,     z)),
+			world.getBlockType(new TilePos(x, y - 1, z)),
+			world.getBlockType(new TilePos(x, y - 2, z)),
+			world.getBlockType(new TilePos(x, y + 1, z))
+		);
 	}
 
 	private static boolean isPassable(Block<?> block) {

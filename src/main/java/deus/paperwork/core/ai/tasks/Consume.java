@@ -47,7 +47,8 @@ public class Consume implements Task {
 
 			if (!near(spot)) {
 				Paperwork.LOGGER.info("[Consume] Moving to chest at {}", spot);
-				mob.navigateTo(spot.x(), spot.y(), spot.z());
+				TilePosc approach = food.approachTo(spot).orElse(spot);
+				mob.navigateTo(approach.x(), approach.y(), approach.z());
 				return TaskStatus.RUNNING;
 			}
 
@@ -79,10 +80,18 @@ public class Consume implements Task {
 		mob.stopMoving();
 	}
 
-	/// 2D distance to a TilePosc, matching how stations are measured elsewhere.
+	/// 2D distance to the chest, plus a vertical tolerance: a chest four
+	/// blocks below the employee (a balcony over the food room) is not within
+	/// reach even if it is horizontally close.
 	private boolean near(TilePosc spot) {
-		double dx = spot.x() + 0.5 - mob.x;
-		double dz = spot.z() + 0.5 - mob.z;
-		return Math.sqrt(dx * dx + dz * dz) <= EAT_REACH;
+		return withinEatReach(mob.x, mob.y, mob.z, spot);
+	}
+
+	static boolean withinEatReach(double mobX, double mobY, double mobZ, TilePosc spot) {
+		double dx = spot.x() + 0.5 - mobX;
+		double dz = spot.z() + 0.5 - mobZ;
+		double dy = spot.y() + 0.5 - (mobY + 1.0);
+		return dx * dx + dz * dz <= EAT_REACH * EAT_REACH
+			&& Math.abs(dy) <= EAT_REACH;
 	}
 }

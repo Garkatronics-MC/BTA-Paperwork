@@ -135,7 +135,7 @@ public final class EmployeeBrain {
 			case "socialize" -> socializeTask(mob);
 
 			// employee life (station-targeted tasks rewritten from the old jobs)
-			case "goto_food" -> Goto.fromArea(mob, stations.foodPlace(), "food", 2.5, 0);
+			case "goto_food" -> Goto.toFood(mob, stations.foodSource(), "food", 2.5);
 			case "eat"       -> new Consume(mob, stations.foodSource());
 			case "goto_rest" -> Goto.fromArea(mob, stations.restPlace(), "rest", 2.0, 0);
 			case "rest"      -> new Stay(mob, "rest", () -> stats.fatigue, 0.2);

@@ -42,6 +42,26 @@ public class Goto implements Task {
 		this.interactionRadius = interactionRadius;
 	}
 
+	/// Walks to the nearest stocked chest of the food source.
+	///
+	/// The food place is a 2D zone and its center keeps the y of the corner the
+	/// player marked, which is often the top of the chest block. Pathfinding to
+	/// that y fails (it is not a walkable floor), so the target is a walkable
+	/// tile next to the chest (see {@link Food#approachTo}).
+	public static Goto toFood(
+		AgentMob mob, Supplier<Optional<Food>> source, String name, double radius) {
+		return new Goto(
+			mob,
+			() -> {
+				Optional<Food> food = source.get();
+				if (food == null) return Optional.empty();
+				return food.flatMap(f -> f.nearestChest(mob.x, mob.z)
+					.flatMap(f::approachTo));
+			},
+			name, radius
+		);
+	}
+
 	public static Goto fromArea(
 		AgentMob mob, Supplier<Optional<? extends PoscArea>> areaSupplier, String name, double radius, int py) {
 		return new Goto(
