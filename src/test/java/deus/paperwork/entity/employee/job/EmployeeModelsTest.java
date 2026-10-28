@@ -97,7 +97,20 @@ class EmployeeModelsTest {
 		List<String> loaded = loadedGeometries();
 
 		for (String key : entry.keySet()) {
-			String geometry = entry.get(key).getAsString();
+			JsonElement value = entry.get(key);
+			if (value.isJsonObject()) {
+				// Engine-provided models (the humanoid armor) are declared as
+				// {model, inflation}; their geometry does not come from this
+				// mod's model_paths, so only their shape is checked here.
+				JsonObject engineModel = value.getAsJsonObject();
+				assertTrue(engineModel.has("model"), "models.json entry '" + key + "' has no 'model'");
+				String model = engineModel.get("model").getAsString();
+				assertTrue(model.startsWith("geometry.humanoid.armor."),
+					"Unexpected engine geometry in '" + key + "': " + model);
+				assertTrue(engineModel.has("inflation"), "models.json entry '" + key + "' has no 'inflation'");
+				continue;
+			}
+			String geometry = value.getAsString();
 			assertTrue(loaded.contains(geometry), "The geometry " + geometry + " is not in the model paths");
 		}
 	}

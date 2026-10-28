@@ -191,10 +191,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private int socialPartnerCheckTicks = 0;
 	private static final int SOCIAL_PARTNER_CHECK_INTERVAL_TICKS = 20;
 
-	/// TEMP: diagnóstico de socialización. Quitar cuando esté resuelto.
-	private int socialDebugTicks = 0;
-	private static final int SOCIAL_DEBUG_INTERVAL_TICKS = 200;
-
 	/// Cached answer to "is there a stocked chest in the food place?". Without
 	/// it the hunger drive would fire for an employee that has nowhere to eat,
 	/// and the goto_food task would fail in a loop.
@@ -424,7 +420,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		agent.sense("food_available", foodAvailable ? 1.0 : 0.0);
 		agent.sense("rest_available", restArea.isPresent() ? 1.0 : 0.0);
 		agent.sense(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, socialPartnerAvailable ? 1.0 : 0.0);
-		debugSocial(agent);
 	}
 
 	/// Refreshes the cached work availability. Without work the desire to work
@@ -446,13 +441,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			return;
 		}
 		socialPartnerCheckTicks = SOCIAL_PARTNER_CHECK_INTERVAL_TICKS;
-		Optional<MobEmployee> partner = nearestOtherEmployee(SOCIAL_RADIUS);
-		boolean available = partner.isPresent();
-		if (available != socialPartnerAvailable) {
-			Paperwork.LOGGER.info("[DEBUG-social] id={} partnerNearby={} partner={} social={}",
-				id, available, partner.map(p -> p.id).orElse(-1), stats.social);
-		}
-		socialPartnerAvailable = available;
+		socialPartnerAvailable = nearestOtherEmployee(SOCIAL_RADIUS).isPresent();
 	}
 
 	/// Refreshes the cached answer to "is there food in the food place?".
@@ -488,25 +477,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			}
 		}
 		return Optional.ofNullable(closest);
-	}
-
-	/// TEMP: diagnóstico de socialización. Quitar cuando esté resuelto.
-	private void debugSocial(Agent agent) {
-		if (--socialDebugTicks > 0) {
-			return;
-		}
-		socialDebugTicks = SOCIAL_DEBUG_INTERVAL_TICKS;
-
-		Paperwork.LOGGER.info(
-			"[DEBUG-social] id={} social={} partner={} hunger={} fatigue={} "
-				+ "desire[social={} eat={} rest={} work={}] drive={} plan={}",
-			id, stats.social, socialPartnerAvailable, stats.hunger, stats.fatigue,
-			agent.psyche().get("desire_social"),
-			agent.psyche().get("desire_eat"),
-			agent.psyche().get("desire_rest"),
-			agent.psyche().get("desire_work"),
-			agent.currentDrive().map(d -> d.id()).orElse("-"),
-			agent.currentPlan().map(p -> p.actions().stream().map(a -> a.id()).toList()).orElse(List.of()));
 	}
 
 	@Override

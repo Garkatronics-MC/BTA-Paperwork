@@ -41,7 +41,7 @@ class SocialDriveTest {
 	}
 
 	@Test
-	@DisplayName("con la barra ya llena no se propone socializar")
+	@DisplayName("sin soledad no se propone socializar")
 	void satisfiedEmployeeDoesNotProposeSocial() {
 		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
 		psyche.set("social", 0.05);

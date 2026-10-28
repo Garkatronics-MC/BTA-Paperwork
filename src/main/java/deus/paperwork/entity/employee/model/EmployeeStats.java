@@ -13,7 +13,7 @@ import deus.brainless.limbic.InputBuilder;
  *   <li>{@code hunger}  — rises over time; lowered by eating (0 = fed, 1 = starving)</li>
  *   <li>{@code fatigue} — rises over time; lowered by resting (0 = rested, 1 = exhausted)</li>
  *   <li>{@code work}    — fuel for working; drains over time away from work, recharges at the workplace (0 = drained, 1 = full)</li>
- *   <li>{@code social}  — falls over time; raised by conversation (0 = sociable, 1 = lonely)</li>
+ *   <li>{@code social}  — rises over time; lowered by conversation (0 = sociable, 1 = lonely)</li>
  *   <li>{@code danger}  — surroundings threat level, driven externally (0 = safe, 1 = deadly)</li>
  *   <li>{@code health}  — mirrored from the mob's own health via {@link #syncHealth}</li>
  * </ul>
@@ -23,16 +23,12 @@ public final class EmployeeStats {
 	private static final double HUNGER_RATE  = 0.0002;   // hunger gained per tick
 	private static final double FATIGUE_RATE = 0.0001;   // fatigue gained per tick
 	private static final double WORK_RATE    = 0.00015;  // work lost per tick while idle
-	// TEMP (prueba de aburrimiento): subido desde 0.0001 para que la necesidad
-	// de socializar vuelva enseguida. Revertir después de la prueba.
-	private static final double SOCIAL_RATE  = 0.004;    // social lost per tick
+	private static final double SOCIAL_RATE  = 0.0001;   // loneliness gained per tick
 
 	public double hunger  = 0.8;
 	public double fatigue = 0.1;
 	public double work    = 0.8;
-	// TEMP (prueba de aburrimiento): empiezan con la barra social al máximo.
-	// Revertir a 0.8 después de la prueba.
-	public double social  = 1.0;
+	public double social  = 0.8;
 	public double danger  = 0.0;
 	public double health  = 1.0;
 
@@ -44,7 +40,7 @@ public final class EmployeeStats {
 		hunger  = clamp(hunger + HUNGER_RATE);
 		fatigue = clamp(fatigue + FATIGUE_RATE);
 		work    = clamp(work - WORK_RATE);
-		social  = clamp(social - SOCIAL_RATE);
+		social  = clamp(social + SOCIAL_RATE);
 	}
 
 	/** Mirrors the mob's vanilla health into the [0, 1] input. */
