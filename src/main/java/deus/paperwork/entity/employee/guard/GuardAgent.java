@@ -1,20 +1,13 @@
 package deus.paperwork.entity.employee.guard;
 
 import deus.brainless.agent.Agent;
-import deus.brainless.agent.DriveGoals;
 import deus.brainless.agent.Goal;
-import deus.brainless.goap.GoapAction;
-import deus.brainless.goap.GoapPlanner;
-import deus.brainless.goap.arbitration.ArbiterConfig;
-import deus.brainless.goap.arbitration.GoapArbiter;
-import deus.brainless.goap.arbitration.HighestPriorityProposalSelector;
-import deus.brainless.limbic.Psyche;
+import deus.brainless.drive.Drive;
+import deus.brainless.goap.GoapState;
 import deus.brainless.limbic.Temperament;
-import deus.brainless.task.TaskFactory;
-import deus.brainless.utils.Timer;
 import deus.paperwork.core.ai.PaperworkDrives;
+import deus.paperwork.entity.employee.EmployeeBrain;
 import deus.paperwork.entity.employee.MobEmployee;
-import deus.paperwork.entity.employee.MobEmployeeAgent;
 import deus.paperwork.entity.employee.model.EmployeeStats;
 import deus.paperwork.entity.employee.model.EmployeeStations;
 import deus.paperwork.entity.employee.model.EmployeeTraits;
@@ -36,58 +29,44 @@ public final class GuardAgent {
 	static final String GUARD_DIST_INPUT       = "guard_dist";        // distancia preferida al objetivo
 	static final String GUARD_HAS_TARGET_INPUT = "guard_has_target";  // 1 = hay hostil, 0 = no hay
 
-	private static final Temperament TEMPERAMENT = buildTemperament();
-	private static final GoapPlanner PLANNER = MobEmployeeAgent.extendEmployeePlanner();
-	private static final DriveGoals GOALS = buildGoals();
-
 	private GuardAgent() {}
 
 	/// Construye el cerebro del guardia. Los rasgos y las estadísticas se
 	/// escriben una vez; el modo y la distancia se re-sensan cada tick desde
 	/// el job.
 	public static Agent build(MobEmployee mob, EmployeeTraits traits, EmployeeStats stats, EmployeeStations stations) {
-		Psyche psyche = new Psyche(TEMPERAMENT);
-		GoapArbiter arbiter = new GoapArbiter(
-			new HighestPriorityProposalSelector(),
-			new ArbiterConfig(0.0, MobEmployeeAgent.WANDER)
-		);
-		TaskFactory<GoapAction> tasks = action -> guardTask(action, mob, stations, stats);
-		Agent agent = new Agent(
-			psyche,
-			arbiter,
-			PLANNER,
-			GOALS,
-			tasks,
-			mob.controller(),
-			Timer.fromTicks(3)
-		);
-		traits.set(agent);
-		stats.set(agent);
-		return agent;
+		return EmployeeBrain.compose(mob, traits, stats, stations, extension(mob));
 	}
 
-	/// Mapea una acción GOAP a su tarea. El guardia reusa las tareas de
-	/// empleado pero con reach y comportamiento adaptados a su arma; las
-	/// acciones que no son de pelea (comer, descansar) se delegan al empleado
-	/// base, para que hambre y fatiga no dejen al guardia sin plan.
-	private static deus.brainless.task.Task guardTask(
-		GoapAction action,
-		MobEmployee mob,
-		EmployeeStations stations,
-		EmployeeStats stats
-	) {
-		return switch (action.id()) {
-			case "approach" -> new GuardApproach(mob);
-			case "strike"   -> new GuardAttack(mob);
-			default         -> MobEmployeeAgent.employeeTask(action, mob, stations, stats);
-		};
+	/// Lo que el guardia añade al cerebro base: sus drives de pelea, sus metas
+	/// y las tareas de {@code approach}/{@code strike} con el reach del arma.
+	/// El resto (comer, descansar, vagar) lo resuelve el empleado base.
+	private static EmployeeBrain.Extension extension(MobEmployee mob) {
+		return EmployeeBrain.Extension.builder()
+			.temperament(GuardAgent::extendGuardTemperament)
+			.goals(GuardAgent::guardGoal)
+			.task("approach", action -> new GuardApproach(mob))
+			.task("strike", action -> new GuardAttack(mob))
+			.build();
+	}
+
+	/// Metas de las dos drives de guardia. Solo se consultan cuando el cerebro
+	/// base no conoce la drive (el builder ya prueba primero las del empleado).
+	private static Optional<Goal> guardGoal(Drive drive, GoapState world) {
+		if (drive == PaperworkDrives.GUARD_MELEE || drive == PaperworkDrives.GUARD_RANGED) {
+			return Optional.of(Goal.of(s -> s.get("attacked") >= 1f, world));
+		}
+		return Optional.empty();
 	}
 
 	/// Builds the guard temperament. Package-private so the drive selection can
 	/// be tested without a World (see GuardDriveTest).
 	static Temperament buildTemperament() {
-		Temperament t = MobEmployeeAgent.extendEmployeeTemplate();
+		return EmployeeBrain.temperament(GuardAgent::extendGuardTemperament);
+	}
 
+	/// Layers the guard drives on a fresh copy of the base employee temperament.
+	private static void extendGuardTemperament(Temperament t) {
 		t.inputs(in -> {
 			in.declare(GUARD_MODE_INPUT, 0.0);        // 0 = melee, 1 = ranged
 			in.declare(GUARD_DIST_INPUT, 3.0);        // distancia preferida al objetivo
@@ -136,19 +115,5 @@ public final class GuardAgent {
 
 		// Resting is still fully suppressed while there is a target.
 		t.edit("desire_rest").sub(GUARD_HAS_TARGET_INPUT, 3.0);
-
-		return t;
-	}
-
-	private static DriveGoals buildGoals() {
-		return (drive, world) -> {
-			Optional<Goal> goal = MobEmployeeAgent.employeeGoals().goalFor(drive, world);
-			if (goal.isPresent()) return goal;
-
-			if (drive == PaperworkDrives.GUARD_MELEE || drive == PaperworkDrives.GUARD_RANGED) {
-				goal = Optional.of(Goal.of(s -> s.get("attacked") >= 1f, world));
-			}
-			return goal;
-		};
 	}
 }

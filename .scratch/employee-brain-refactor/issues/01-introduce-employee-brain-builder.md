@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The plain employee's agent is built through the single new builder.
-- [ ] The extension object carries temperament layers/mixes, planner actions, goal bindings and a partial task map with fallback to the base employee tasks.
-- [ ] `traits.set(agent)` and `stats.set(agent)` happen inside the builder, not in each job agent.
-- [ ] The guard, farmer and chef still build and run unchanged through the wrapper extension points.
-- [ ] Existing pure drive tests (`SocialDriveTest`, `EmployeeNeedsTest`) still pass.
+- [x] The plain employee's agent is built through the single new builder.
+- [x] The extension object carries temperament layers/mixes, planner actions, goal bindings and a partial task map with fallback to the base employee tasks.
+- [x] `traits.set(agent)` and `stats.set(agent)` happen inside the builder, not in each job agent.
+- [x] The guard, farmer and chef still build and run unchanged through the wrapper extension points.
+- [x] Existing pure drive tests (`SocialDriveTest`, `EmployeeNeedsTest`) still pass.

@@ -4,10 +4,10 @@
 
 **Blocked by:** 02, 03, 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The four public extension points are removed or made private to the builder.
-- [ ] The shared employee temperament cannot be mutated by a job extension (immutable-by-default).
-- [ ] A new pure test proves a job extension appears in its own composed brain and does not leak into the base template.
-- [ ] All existing pure drive tests (`SocialDriveTest`, `EmployeeNeedsTest`, `GuardDriveTest`) pass.
-- [ ] `./gradlew test` is green for the employee drive tests.
+- [x] The four public extension points are removed or made private to the builder.
+- [x] The shared employee temperament cannot be mutated by a job extension (immutable-by-default).
+- [x] A new pure test proves a job extension appears in its own composed brain and does not leak into the base template.
+- [x] All existing pure drive tests (`SocialDriveTest`, `EmployeeNeedsTest`, `GuardDriveTest`) pass.
+- [x] `./gradlew test` is green for the employee drive tests.

@@ -3,102 +3,61 @@ package deus.paperwork.entity.employee.farmer;
 import deus.brainless.agent.Agent;
 import deus.brainless.agent.DriveGoals;
 import deus.brainless.agent.Goal;
-import deus.brainless.drive.Drive;
 import deus.brainless.goap.GoapAction;
-import deus.brainless.goap.GoapPlanner;
-import deus.brainless.goap.arbitration.ArbiterConfig;
-import deus.brainless.goap.arbitration.GoapArbiter;
-import deus.brainless.goap.arbitration.HighestPriorityProposalSelector;
-import deus.brainless.limbic.Psyche;
-import deus.brainless.limbic.Temperament;
-import deus.brainless.task.TaskFactory;
-import deus.brainless.utils.Timer;
 import deus.paperwork.core.ai.PaperworkDrives;
 import deus.paperwork.core.ai.tasks.Goto;
+import deus.paperwork.entity.employee.EmployeeBrain;
 import deus.paperwork.entity.employee.MobEmployee;
-import deus.paperwork.entity.employee.MobEmployeeAgent;
 import deus.paperwork.entity.employee.model.EmployeeStats;
 import deus.paperwork.entity.employee.model.EmployeeStations;
 import deus.paperwork.entity.employee.model.EmployeeTraits;
 
 import java.util.Optional;
 
-/// The farmer brain: the employee brain extended with a work drive that
-/// farms. Built by extending the employee's template with
-/// {@link Temperament#extend()} so plain employees never see the work drive.
+/// The farmer brain: the employee brain extended with the farm actions and the
+/// binding of the work drive to the farm.
 ///
-/// The drive and the planner are the ones the farmer has always had: this is
-/// a move, not a rebalance.
+/// The work drive itself lives in the employee brain, so the farmer needs no
+/// temperament layer; it only adds `goto_farm`/`farm` and binds
+/// {@link PaperworkDrives#WORK} to `farmed`.
+///
+/// The farmer's extra actions and goal binding are unchanged: this migration
+/// only changes where they are declared, not what they do.
 public final class FarmerAgent {
 
-	private static final Temperament TEMPERAMENT = buildTemperament();
-	private static final GoapPlanner PLANNER = buildPlanner();
-	private static final DriveGoals GOALS = buildGoals();
+	/// Farm: walk to the farm area, then work it (the task re-checks the real
+	/// world itself and succeeds once the area has nothing left).
+	private static final GoapAction GOTO_FARM = new GoapAction("goto_farm",
+		s -> s.get("farmed") < 1f && s.get("atFarm") < 1f,
+		s -> s.set("atFarm", 1f),
+		s -> 1.0);
+
+	private static final GoapAction FARM = new GoapAction("farm",
+		s -> s.get("atFarm") >= 1f && s.get("farmed") < 1f,
+		s -> s.set("farmed", 1f),
+		s -> 2.0);
+
+	/// The farmer's extra goals: only the work drive, bound to `farmed`. The
+	/// builder consults the base employee goals first, so nothing else belongs
+	/// here.
+	private static final DriveGoals GOALS = (drive, world) -> drive == PaperworkDrives.WORK
+		? Optional.of(Goal.of(s -> s.get("farmed") >= 1f, world))
+		: Optional.empty();
 
 	private FarmerAgent() {}
 
-	/// Builds the farmer brain wired to {@code mob}. Same contract as
-	/// {@link MobEmployeeAgent#build}: constants written once, stats re-sensed
-	/// every tick by the owner.
+	/// Builds the farmer brain wired to {@code mob} through the single
+	/// composition seam. Same contract as {@link EmployeeBrain#compose}:
+	/// constants written once, stats re-sensed every tick by the owner.
 	public static Agent build(MobEmployee mob, EmployeeTraits traits, EmployeeStats stats, EmployeeStations stations) {
-		Psyche psyche = new Psyche(TEMPERAMENT);
-		GoapArbiter arbiter = new GoapArbiter(
-			new HighestPriorityProposalSelector(),
-			new ArbiterConfig(0.0, MobEmployeeAgent.WANDER)
-		);
-		TaskFactory<GoapAction> tasks = action -> switch (action.id()) {
-			case "goto_farm" -> Goto.fromArea(mob, stations.workPlace(), "farm", 2.5, 0);
-			case "farm"      -> new FarmTask(mob);
-			default          -> MobEmployeeAgent.employeeTask(action, mob, stations, stats);
-		};
-		Agent agent = new Agent(
-			psyche,
-			arbiter,
-			PLANNER,
-			GOALS,
-			tasks,
-			mob.controller(),
-			Timer.fromTicks(3)
-		);
-		traits.set(agent);
-		stats.set(agent);
-		return agent;
-	}
+		EmployeeBrain.Extension extension = EmployeeBrain.Extension.builder()
+			.action(GOTO_FARM)
+			.action(FARM)
+			.goals(GOALS)
+			.task("goto_farm", action -> Goto.fromArea(mob, stations.workPlace(), "farm", 2.5, 0))
+			.task("farm", action -> new FarmTask(mob))
+			.build();
 
-	private static Temperament buildTemperament() {
-		Temperament t = MobEmployeeAgent.extendEmployeeTemplate();
-
-		// --- the work drive (the old EmployeeAI.desire_work, ported) ---
-		// eagerness to work, fed by the `work` deficit and hardworking nature,
-		// damped by lower needs: a hungry, tired or scared farmer won't farm.
-		
-
-		return t;
-	}
-
-	private static GoapPlanner buildPlanner() {
-		return MobEmployeeAgent.extendEmployeePlanner()
-			// farm: walk to the farm area, then work it (the Farm task re-checks
-			// the real world itself and succeeds once the area has nothing left).
-			.addAction(new GoapAction("goto_farm",
-				s -> s.get("farmed") < 1f && s.get("atFarm") < 1f,
-				s -> s.set("atFarm", 1f),
-				s -> 1.0))
-			.addAction(new GoapAction("farm",
-				s -> s.get("atFarm") >= 1f && s.get("farmed") < 1f,
-				s -> s.set("farmed", 1f),
-				s -> 2.0));
-	}
-
-	private static DriveGoals buildGoals() {
-		return (drive, world) -> {
-			Optional<Goal> goal = MobEmployeeAgent.employeeGoals().goalFor(drive, world);
-			if (goal.isPresent()) return goal;
-
-			if (drive == PaperworkDrives.WORK) {
-				goal = Optional.of(Goal.of(s -> s.get("farmed") >= 1f, world));
-			}
-			return goal;
-		};
+		return EmployeeBrain.compose(mob, traits, stats, stations, extension);
 	}
 }

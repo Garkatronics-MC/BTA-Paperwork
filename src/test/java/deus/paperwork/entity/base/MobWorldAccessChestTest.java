@@ -1,4 +1,4 @@
-package deus.paperwork.entities.base;
+package deus.paperwork.entity.base;
 
 import net.minecraft.core.block.entity.TileEntityChest;
 import net.minecraft.core.item.ItemStack;

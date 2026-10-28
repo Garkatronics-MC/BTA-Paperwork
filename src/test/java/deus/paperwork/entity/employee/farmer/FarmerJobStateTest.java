@@ -1,4 +1,4 @@
-package deus.paperwork.entities.employee.farmer;
+package deus.paperwork.entity.employee.farmer;
 
 import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.core.util.PoscArea;

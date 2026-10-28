@@ -1,4 +1,4 @@
-package deus.paperwork.entities.employee.job;
+package deus.paperwork.entity.employee.job;
 
 import com.mojang.nbt.tags.CompoundTag;
 import org.junit.jupiter.api.Test;

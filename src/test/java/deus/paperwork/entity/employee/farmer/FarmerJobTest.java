@@ -1,8 +1,8 @@
-package deus.paperwork.entities.employee.farmer;
+package deus.paperwork.entity.employee.farmer;
 
-import deus.paperwork.entities.employee.job.EmployeeAccessory;
-import deus.paperwork.entities.employee.job.EmployeeJobs;
-import deus.paperwork.entities.employee.job.EmployeeModelSpec.EmployeeBone;
+import deus.paperwork.entity.employee.job.EmployeeAccessory;
+import deus.paperwork.entity.employee.job.EmployeeJobs;
+import deus.paperwork.entity.employee.job.EmployeeModelSpec.EmployeeBone;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

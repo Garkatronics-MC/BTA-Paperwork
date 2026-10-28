@@ -4,8 +4,8 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The chef agent is composed by the single builder with a chef extension object.
-- [ ] The chef keeps its work drive and its `goto_kitchen`/`kitchen` task mapping.
-- [ ] Cooking still works end-to-end (walk to the kitchen, cook from a stocked chest).
+- [x] The chef agent is composed by the single builder with a chef extension object.
+- [x] The chef keeps its work drive and its `goto_kitchen`/`kitchen` task mapping.
+- [x] Cooking still works end-to-end (walk to the kitchen, cook from a stocked chest).

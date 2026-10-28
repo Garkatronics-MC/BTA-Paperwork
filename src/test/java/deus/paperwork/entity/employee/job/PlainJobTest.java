@@ -1,6 +1,6 @@
-package deus.paperwork.entities.employee.job;
+package deus.paperwork.entity.employee.job;
 
-import deus.paperwork.entities.employee.model.EmployeeStations;
+import deus.paperwork.entity.employee.model.EmployeeStations;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

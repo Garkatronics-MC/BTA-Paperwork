@@ -4,8 +4,8 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The guard agent is composed by the single builder with a guard extension object.
-- [ ] The guard keeps its combat drives and its `approach`/`strike` task overrides.
-- [ ] `GuardDriveTest` still passes unchanged.
+- [x] The guard agent is composed by the single builder with a guard extension object.
+- [x] The guard keeps its combat drives and its `approach`/`strike` task overrides.
+- [x] `GuardDriveTest` still passes unchanged.

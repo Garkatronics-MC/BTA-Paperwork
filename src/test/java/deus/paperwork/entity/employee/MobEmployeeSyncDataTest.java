@@ -1,10 +1,10 @@
-package deus.paperwork.entities.employee;
+package deus.paperwork.entity.employee;
 
 import com.mojang.nbt.tags.CompoundTag;
-import deus.paperwork.entities.employee.enums.EmployeeAlert;
-import deus.paperwork.entities.employee.enums.EmployeeEmotions;
-import deus.paperwork.entities.employee.enums.EmployeeStateIcons;
-import deus.paperwork.entities.employee.model.EmployeeHudState;
+import deus.paperwork.entity.employee.enums.EmployeeAlert;
+import deus.paperwork.entity.employee.enums.EmployeeEmotions;
+import deus.paperwork.entity.employee.enums.EmployeeStateIcons;
+import deus.paperwork.entity.employee.model.EmployeeHudState;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
 import org.junit.jupiter.api.BeforeAll;

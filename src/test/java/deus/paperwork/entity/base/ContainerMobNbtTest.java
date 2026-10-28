@@ -1,4 +1,4 @@
-package deus.paperwork.entities.base;
+package deus.paperwork.entity.base;
 
 import com.mojang.nbt.tags.CompoundTag;
 import com.mojang.nbt.tags.ListTag;

@@ -1,4 +1,4 @@
-package deus.paperwork.entities.employee.farmer;
+package deus.paperwork.entity.employee.farmer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

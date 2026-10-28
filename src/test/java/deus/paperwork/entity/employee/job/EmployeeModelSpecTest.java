@@ -1,6 +1,6 @@
-package deus.paperwork.entities.employee.job;
+package deus.paperwork.entity.employee.job;
 
-import deus.paperwork.entities.employee.job.EmployeeModelSpec.EmployeeBone;
+import deus.paperwork.entity.employee.job.EmployeeModelSpec.EmployeeBone;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

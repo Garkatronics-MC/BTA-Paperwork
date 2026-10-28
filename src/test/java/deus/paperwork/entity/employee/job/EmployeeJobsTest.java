@@ -1,11 +1,12 @@
-package deus.paperwork.entities.employee.job;
+package deus.paperwork.entity.employee.job;
 
 import deus.brainless.agent.Agent;
-import deus.paperwork.entities.employee.MobEmployee;
-import deus.paperwork.entities.employee.enums.EmployeeAlert;
-import deus.paperwork.entities.employee.model.EmployeeStats;
-import deus.paperwork.entities.employee.model.EmployeeStations;
-import deus.paperwork.entities.employee.model.EmployeeTraits;
+import deus.paperwork.core.util.PoscArea;
+import deus.paperwork.entity.employee.MobEmployee;
+import deus.paperwork.entity.employee.enums.EmployeeAlert;
+import deus.paperwork.entity.employee.model.EmployeeStats;
+import deus.paperwork.entity.employee.model.EmployeeStations;
+import deus.paperwork.entity.employee.model.EmployeeTraits;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -133,6 +134,11 @@ class EmployeeJobsTest {
 
 		@Override
 		public void clearStations(MobEmployee mob) {}
+
+		@Override
+		public String missingZoneItems(MobEmployee mob, PoscArea.Area2D workArea) {
+			return null;
+		}
 
 		@Override
 		public EmployeeJobState createState() {

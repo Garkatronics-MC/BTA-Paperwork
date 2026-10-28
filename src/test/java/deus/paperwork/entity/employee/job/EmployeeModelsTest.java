@@ -1,4 +1,4 @@
-package deus.paperwork.entities.employee.job;
+package deus.paperwork.entity.employee.job;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

@@ -1,9 +1,9 @@
-package deus.paperwork.entities.employee.model;
+package deus.paperwork.entity.employee.model;
 
-import deus.paperwork.entities.employee.enums.EmployeeAlert;
-import deus.paperwork.entities.employee.enums.EmployeeEmotions;
-import deus.paperwork.entities.employee.enums.EmployeeStateIcons;
-import deus.paperwork.entities.employee.model.EmployeeHudState.Conditions;
+import deus.paperwork.entity.employee.enums.EmployeeAlert;
+import deus.paperwork.entity.employee.enums.EmployeeEmotions;
+import deus.paperwork.entity.employee.enums.EmployeeStateIcons;
+import deus.paperwork.entity.employee.model.EmployeeHudState.Conditions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
