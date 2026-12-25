@@ -1,5 +1,6 @@
 package deus.paperwork.entity.big_paperplane;
 
+import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.entity.paperplane.EntityPaperPlane;
 import deus.paperwork.registry.PaperworkItems;
 import deus.utils.annotations.RegisterEntity;
@@ -11,10 +12,16 @@ import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.world.World;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 
 @RegisterEntityRenderer(renderer = BigPaperPlaneRenderer.class)
 @RegisterEntity(id = "entity_big_paperplane", name = "entity_big_paperplane")
 public class EntityBigPaperPlane extends EntityPaperPlane {
+
+	/// Stable identity used to reunite a player saved while riding with the same
+	/// plane entity after a world/server restart.
+	private long planeKey = 0L;
 
 	public EntityBigPaperPlane(World world) {
 		super(world);
@@ -56,7 +63,7 @@ public class EntityBigPaperPlane extends EntityPaperPlane {
 	@Override
 	public boolean hurt(Entity entity, int damage, DamageType type) {
 		if (this.passenger != null) {
-			this.ejectRider(true);
+			this.ejectRider();
 		}
 		return super.hurt(entity, damage, type);
 	}
@@ -66,26 +73,36 @@ public class EntityBigPaperPlane extends EntityPaperPlane {
 		return planeStack(PaperworkItems.BIG_PAPERPLANE, getColor());
 	}
 
-	/// The rider may only get off once the plane is resting on the ground or in
-	/// water, so sneaking mid-flight does not drop them from the sky.
-	public boolean canDismountHere() {
-		return this.onGround || this.isInWater() || this.isInLava() || this.isRemoved();
+	@Override
+	public Entity ejectRider() {
+		Entity entity = this.passenger;
+		if (entity != null) {
+			entity.fallDistance = 0;
+		}
+		return super.ejectRider();
+	}
+
+	public long getPlaneKey() {
+		if (this.planeKey == 0L) {
+			this.planeKey = ThreadLocalRandom.current().nextLong();
+			if (this.planeKey == 0L) {
+				this.planeKey = 1L;
+			}
+		}
+		return this.planeKey;
 	}
 
 	@Override
-	public Entity ejectRider() {
-		return this.ejectRider(false);
+	public void readAdditionalSaveData(@NotNull CompoundTag compoundTag) {
+		super.readAdditionalSaveData(compoundTag);
+		if (compoundTag.containsKey("PaperworkPlaneKey")) {
+			this.planeKey = compoundTag.getLong("PaperworkPlaneKey");
+		}
 	}
 
-	private Entity ejectRider(boolean force) {
-		Entity entity = this.passenger;
-		if (entity == null) {
-			return null;
-		}
-		if (!force && !this.canDismountHere()) {
-			return entity;
-		}
-		entity.fallDistance = 0;
-		return super.ejectRider();
+	@Override
+	public void addAdditionalSaveData(@NotNull CompoundTag compoundTag) {
+		super.addAdditionalSaveData(compoundTag);
+		compoundTag.putLong("PaperworkPlaneKey", this.getPlaneKey());
 	}
 }

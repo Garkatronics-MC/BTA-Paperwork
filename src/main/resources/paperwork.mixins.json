@@ -4,12 +4,12 @@
   "package": "deus.paperwork.core.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
-    "EntityRideMixin",
     "IAgentMob",
     "ItemMixin",
     "ItemsMixin",
     "MobNavigatorMixin",
-    "PlayerMixin"
+    "PlayerMixin",
+    "WorldRideRestoreMixin"
   ],
   "client": [
     "EntityCameraMixin",
