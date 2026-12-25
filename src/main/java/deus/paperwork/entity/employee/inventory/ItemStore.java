@@ -1,0 +1,41 @@
+package deus.paperwork.entity.employee.inventory;
+
+import net.minecraft.core.item.ItemStack;
+import net.minecraft.core.player.inventory.container.Container;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Predicate;
+
+/// A place that holds item stacks, seen only as "count, take and insert an
+/// item kind".
+///
+/// Every caller that needs to count, take or put items goes through this
+/// interface, so the slot scanning and the stack splitting rules live in one
+/// adapter ({@link ContainerItemStore}) instead of being rewritten per need.
+/// The employee's slots and a chest are both {@link Container}s, so the same
+/// adapter serves both.
+public interface ItemStore {
+
+	/// How many items of the given kind are in the store (sum of the stacks).
+	int count(Predicate<ItemStack> kind);
+
+	/// The first stack of the given kind, or null. The stack is live: it
+	/// belongs to the store.
+	@Nullable ItemStack find(Predicate<ItemStack> kind);
+
+	/// Removes up to {@code max} items of the given kind from the first
+	/// matching stack and returns them as a new stack, or null when there is
+	/// none. Never more than one stack's worth is taken.
+	@Nullable ItemStack take(Predicate<ItemStack> kind, int max);
+
+	/// Puts as much of {@code stack} as fits into the store, merging into
+	/// existing stacks first and then into empty slots. The stack is mutated:
+	/// its size is reduced by what was inserted. Returns how many were
+	/// inserted.
+	int insert(ItemStack stack);
+
+	/// The store over any inventory container.
+	static ItemStore of(Container container) {
+		return new ContainerItemStore(container);
+	}
+}

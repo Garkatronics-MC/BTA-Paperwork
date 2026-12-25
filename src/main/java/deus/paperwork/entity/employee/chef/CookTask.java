@@ -6,6 +6,7 @@ import deus.brainless.task.Task;
 import deus.brainless.task.TaskStatus;
 import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.MobEmployee;
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.block.Blocks;
@@ -131,8 +132,11 @@ public class CookTask implements Task {
 	/// new walk starts.
 	private Phase observedPhase = null;
 
+	private final ItemStore inventory;
+
 	public CookTask(MobEmployee mob) {
 		this.mob = mob;
+		this.inventory = ItemStore.of(mob.inventory);
 	}
 
 	@Override
@@ -393,7 +397,7 @@ public class CookTask implements Task {
 					abandonFuelFetch("coal chest at " + fuelChest + " has no coal");
 					return TaskStatus.RUNNING;
 				}
-				mob.inventory.insertItem(coal);
+				inventory.insert(coal);
 				if (coal.stackSize > 0) {
 					// No room for the coal: put it back instead of deleting it.
 					insertIntoChest(chest, coal);
@@ -433,7 +437,7 @@ public class CookTask implements Task {
 				} else {
 					// Another item is already in the fuel slot: put the coal
 					// back instead of deleting it.
-					mob.inventory.insertItem(coal);
+					inventory.insert(coal);
 					LOGGER.info("[Cook] furnace fuel slot holds another item, cannot refuel");
 					return TaskStatus.FAILURE;
 				}
@@ -554,7 +558,7 @@ public class CookTask implements Task {
 				if (cooked == null) cooked = raw.copy();
 				cooked.stackSize = 1;
 				markCooked(cooked);
-				mob.inventory.insertItem(cooked);
+				inventory.insert(cooked);
 				phase = Phase.SCAN_DEST;
 				persistState();
 				return TaskStatus.RUNNING;
@@ -638,7 +642,7 @@ public class CookTask implements Task {
 					ItemStack stuck = furnace.getItem(FURNACE_SLOT_INGREDIENT);
 					if (stuck != null && stuck.stackSize > 0) {
 						furnace.setItem(FURNACE_SLOT_INGREDIENT, null);
-						mob.inventory.insertItem(stuck);
+						inventory.insert(stuck);
 						furnace.setChanged();
 					}
 					return TaskStatus.FAILURE;
@@ -876,24 +880,12 @@ public class CookTask implements Task {
 
 	/// Whether the chef is holding at least one item a furnace can smelt.
 	private boolean hasSmeltableInInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
-				return true;
-			}
-		}
-		return false;
+		return inventory.count(s -> !isCooked(s) && isSmeltable(s)) > 0;
 	}
 
 	/// Whether the chef is holding cooked food that still needs a chest.
 	private boolean hasCookedInInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && isCooked(stack)) {
-				return true;
-			}
-		}
-		return false;
+		return inventory.count(CookTask::isCooked) > 0;
 	}
 
 	/// Whether an item stack has a furnace recipe.
@@ -912,14 +904,10 @@ public class CookTask implements Task {
 	public static boolean hasCookableWork(MobEmployee mob, PoscArea.Area2D area) {
 		if (mob == null) return false;
 
-		boolean hasRaw = false;
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack == null || stack.stackSize <= 0) continue;
-			// Cooked food waiting for a destination chest: still pending work.
-			if (isCooked(stack)) return true;
-			if (isSmeltable(stack)) hasRaw = true;
-		}
+		ItemStore store = ItemStore.of(mob.inventory);
+		// Cooked food waiting for a destination chest: still pending work.
+		if (store.count(CookTask::isCooked) > 0) return true;
+		boolean hasRaw = store.count(s -> isSmeltable(s)) > 0;
 
 		boolean hasFurnace = false;
 		boolean hasWorkbench = false;
@@ -968,11 +956,7 @@ public class CookTask implements Task {
 	}
 
 	private static boolean chestHasItem(TileEntityChest chest, net.minecraft.core.item.Item item) {
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			ItemStack stack = chest.getItem(i);
-			if (stack != null && stack.stackSize > 0 && stack.getItem().equals(item)) return true;
-		}
-		return false;
+		return ItemStore.of(chest).count(s -> s.getItem().equals(item)) > 0;
 	}
 
 	/// The furnace output for an input stack, or null when there is no recipe.
@@ -991,19 +975,7 @@ public class CookTask implements Task {
 	/// Removes one unit of the first smeltable item from the inventory.
 	@Nullable
 	private ItemStack removeSmeltableFromInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
-				ItemStack part = stack.copy();
-				part.stackSize = 1;
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					mob.inventory.setItem(i, null);
-				}
-				return part;
-			}
-		}
-		return null;
+		return inventory.take(s -> !isCooked(s) && isSmeltable(s), 1);
 	}
 
 	/// Removes up to {@code amount} units of the first smeltable stack from the
@@ -1012,20 +984,7 @@ public class CookTask implements Task {
 	@Nullable
 	private ItemStack removeSmeltableUpTo(int amount) {
 		if (amount <= 0) return null;
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
-				int take = Math.min(amount, stack.stackSize);
-				ItemStack part = stack.copy();
-				part.stackSize = take;
-				stack.stackSize -= take;
-				if (stack.stackSize <= 0) {
-					mob.inventory.setItem(i, null);
-				}
-				return part;
-			}
-		}
-		return null;
+		return inventory.take(s -> !isCooked(s) && isSmeltable(s), amount);
 	}
 
 	/// How many raw items to put into one furnace: never more than the batch
@@ -1046,60 +1005,21 @@ public class CookTask implements Task {
 	/// Removes one piece of coal from the inventory.
 	@Nullable
 	private ItemStack removeCoalFromInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && stack.getItem().equals(Items.COAL)) {
-				ItemStack part = stack.copy();
-				part.stackSize = 1;
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					mob.inventory.setItem(i, null);
-				}
-				return part;
-			}
-		}
-		return null;
+		return inventory.take(s -> s.getItem().equals(Items.COAL), 1);
 	}
 
 	/// Removes the whole stack of cooked food from the inventory, so it can be
 	/// deposited in one go (up to the max stack size of the item).
 	@Nullable
 	private ItemStack removeCookedStackFromInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && isCooked(stack)) {
-				ItemStack copy = stack.copy();
-				mob.inventory.setItem(i, null);
-				return copy;
-			}
-		}
+		ItemStack cooked = inventory.take(CookTask::isCooked, Integer.MAX_VALUE);
 		// Tolerant fallback: take any stack if none is explicitly marked cooked.
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0) {
-				ItemStack copy = stack.copy();
-				mob.inventory.setItem(i, null);
-				return copy;
-			}
-		}
-		return null;
+		return cooked != null ? cooked : inventory.take(s -> true, Integer.MAX_VALUE);
 	}
 
 	/// Removes one unit of the first item stack from the inventory (any kind).
 	private ItemStack removeOneFromInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0) {
-				ItemStack copy = stack.copy();
-				copy.stackSize = 1;
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					mob.inventory.setItem(i, null);
-				}
-				return copy;
-			}
-		}
-		return null;
+		return inventory.take(s -> true, 1);
 	}
 
 	/// Marks an item stack as cooked by writing an NBT flag.
@@ -1123,28 +1043,21 @@ public class CookTask implements Task {
 	/// furnaces in one trip and they smelt in parallel. Stops at the trip cap,
 	/// after the stack cap, or when the inventory has no room left.
 	private int takeSmeltableItems(TileEntityChest chest) {
+		ItemStore source = ItemStore.of(chest);
 		int taken = 0;
 		int stacks = 0;
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			if (taken >= MAX_RAW_PER_TRIP || stacks >= MAX_RAW_STACKS_PER_TRIP) break;
-
-			ItemStack stack = chest.getItem(i);
-			if (stack == null || stack.stackSize <= 0 || isCooked(stack) || !isSmeltable(stack)) continue;
-
-			ItemStack part = stack.copy();
-			part.stackSize = Math.min(part.stackSize, MAX_RAW_PER_TRIP - taken);
-			int wanted = part.stackSize;
-
-			mob.inventory.insertItem(part);
-
-			int inserted = wanted - part.stackSize;
+		while (taken < MAX_RAW_PER_TRIP && stacks < MAX_RAW_STACKS_PER_TRIP) {
+			ItemStack part = source.take(s -> !isCooked(s) && isSmeltable(s), MAX_RAW_PER_TRIP - taken);
+			if (part == null) break;
+			int inserted = inventory.insert(part);
 			if (inserted <= 0) {
 				// The inventory is full: leave the rest for the next trip.
+				source.insert(part);
 				break;
 			}
-			stack.stackSize -= inserted;
-			if (stack.stackSize <= 0) {
-				chest.setItem(i, null);
+			if (part.stackSize > 0) {
+				// Put back what did not fit.
+				source.insert(part);
 			}
 			taken += inserted;
 			stacks++;
@@ -1158,12 +1071,9 @@ public class CookTask implements Task {
 		ItemStack result = furnace.getItem(FURNACE_SLOT_RESULT);
 		if (result == null || result.stackSize <= 0) return;
 
-		int before = result.stackSize;
 		ItemStack part = result.copy();
 		markCooked(part);
-		mob.inventory.insertItem(part);
-
-		int moved = before - part.stackSize;
+		int moved = inventory.insert(part);
 		if (moved <= 0) {
 			// The inventory is full: leave the result in the furnace.
 			return;
@@ -1176,48 +1086,11 @@ public class CookTask implements Task {
 	/// Takes one unit of a specific item kind from a chest.
 	private ItemStack takeOneItemOf(TileEntityChest chest, net.minecraft.core.item.Item item) {
 		if (item == null) return null;
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			ItemStack stack = chest.getItem(i);
-			if (stack != null && stack.stackSize > 0 && stack.getItem().equals(item)) {
-				ItemStack part = stack.copy();
-				part.stackSize = 1;
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					chest.setItem(i, null);
-				}
-				return part;
-			}
-		}
-		return null;
+		return ItemStore.of(chest).take(s -> s.getItem().equals(item), 1);
 	}
 
 	private void insertIntoChest(TileEntityChest chest, ItemStack stack) {
-		// Try to stack with existing items first.
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			ItemStack existing = chest.getItem(i);
-			if (existing != null && existing.canStackWith(stack)) {
-				int space = existing.getMaxStackSize() - existing.stackSize;
-				int transfer = Math.min(stack.stackSize, space);
-				existing.stackSize += transfer;
-				stack.stackSize -= transfer;
-				if (stack.stackSize <= 0) {
-					return;
-				}
-			}
-		}
-		// Otherwise put it in an empty slot.
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			if (chest.getItem(i) == null) {
-				int transfer = Math.min(stack.stackSize, stack.getMaxStackSize());
-				ItemStack copy = stack.copy();
-				copy.stackSize = transfer;
-				chest.setItem(i, copy);
-				stack.stackSize -= transfer;
-				if (stack.stackSize <= 0) {
-					return;
-				}
-			}
-		}
+		ItemStore.of(chest).insert(stack);
 	}
 
 	private boolean chestHasSmeltable(TilePosc pos) {
@@ -1242,23 +1115,12 @@ public class CookTask implements Task {
 	}
 
 	private static boolean chestHasSmeltable(TileEntityChest chest) {
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			ItemStack stack = chest.getItem(i);
-			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) return true;
-		}
-		return false;
+		return ItemStore.of(chest).count(s -> !isCooked(s) && isSmeltable(s)) > 0;
 	}
 
 	private boolean chestHasCoal(TilePosc pos) {
 		TileEntityChest chest = MobWorldAccess.getChest(mob.world, pos);
-		if (chest == null) return false;
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			ItemStack stack = chest.getItem(i);
-			if (stack != null && stack.stackSize > 0 && stack.getItem().equals(Items.COAL)) {
-				return true;
-			}
-		}
-		return false;
+		return chest != null && chestHasItem(chest, Items.COAL);
 	}
 
 	/// Whether the remembered fuel chest can still supply a piece of coal.
@@ -1438,13 +1300,7 @@ public class CookTask implements Task {
 
 	/// The first smeltable stack currently in the chef's inventory, or null.
 	private ItemStack firstSmeltableInInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && !isCooked(stack) && isSmeltable(stack)) {
-				return stack;
-			}
-		}
-		return null;
+		return inventory.find(s -> !isCooked(s) && isSmeltable(s));
 	}
 
 	private TilePosc nearestMatching(PoscArea.Area2D area, java.util.function.Predicate<TilePosc> matches) {
