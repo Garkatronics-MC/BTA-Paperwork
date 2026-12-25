@@ -34,8 +34,6 @@ import java.util.Optional;
 /// in its {@link ChefJobState}.
 public final class ChefJob implements EmployeeJob {
 
-	public static final String CHEF_ID = "chef";
-
 	/// The hat of the chef: the accessory layer that makes a chef look like a
 	/// chef. Its model is the one of the entity in models.json
 	/// ("toque") and the texture is the one of the hat.
@@ -50,7 +48,7 @@ public final class ChefJob implements EmployeeJob {
 
 	@Override
 	public String id() {
-		return CHEF_ID;
+		return EmployeeJobs.CHEF_ID;
 	}
 
 	/// The chef wears the hat: an accessory layer on top of the employee, with
@@ -118,6 +116,39 @@ public final class ChefJob implements EmployeeJob {
 		if (mob != null && mob.jobState() instanceof ChefJobState chefState) {
 			chefState.clearDestChest();
 		}
+	}
+
+	/// The work-area stick report of a kitchen: its size and the station and
+	/// chest it must contain.
+	@Override
+	public String workAreaReport(MobEmployee mob, PoscArea.Area2D area) {
+		int width = Math.abs(area.a().x() - area.b().x()) + 1;
+		int length = Math.abs(area.a().z() - area.b().z()) + 1;
+		boolean sizeOk = CookTask.isValidSize(area);
+		boolean hasCookStation = false;
+		boolean hasChest = false;
+		for (TilePosc p : MobWorldAccess.getBlocksInArea3D(area)) {
+			int id = mob.world.getBlockType(p).id();
+			if (id == Blocks.FURNACE_STONE_IDLE.id()
+				|| id == Blocks.FURNACE_STONE_ACTIVE.id()
+				|| id == Blocks.WORKBENCH.id()) {
+				hasCookStation = true;
+			}
+			if (MobWorldAccess.getChest(mob.world, p) != null) {
+				hasChest = true;
+			}
+			if (hasCookStation && hasChest) break;
+		}
+		StringBuilder sb = new StringBuilder();
+		sb.append("[Work area check] ").append(width).append("x").append(length).append(": ");
+		if (!sizeOk) sb.append("INVALID size (need 3x6..16x16); ");
+		if (!hasCookStation) sb.append("MISSING furnace/workbench; ");
+		if (!hasChest) sb.append("MISSING chest; ");
+		if (sizeOk && hasCookStation && hasChest) sb.append("OK: furnace/workbench + chest found.");
+		if (sb.toString().endsWith("; ")) {
+			sb.setLength(sb.length() - 2);
+		}
+		return sb.toString();
 	}
 
 	/// The chef needs a furnace or workbench and at least one chest in its work area.

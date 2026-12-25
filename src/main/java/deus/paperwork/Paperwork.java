@@ -1,9 +1,6 @@
 package deus.paperwork;
 
 import deus.paperwork.registry.PaperworkBlocks;
-import deus.paperwork.entity.employee.chef.ChefJob;
-import deus.paperwork.entity.employee.farmer.FarmerJob;
-import deus.paperwork.entity.employee.guard.GuardJob;
 import deus.paperwork.entity.employee.job.EmployeeJobs;
 import deus.paperwork.registry.PaperworkItems;
 import deus.paperwork.core.util.PaperworkConfig;
@@ -30,13 +27,9 @@ public class Paperwork implements ModInitializer, GameStartEntrypoint {
 	public void onInitialize() {
 		PaperworkBlocks.initialize();
 		PaperworkItems.initialize();
-		// The farmer is a job: it is registered here (once, on both the client
-		// and the server) instead of being a class of mob.
-		EmployeeJobs.register(new FarmerJob());
-		// The chef is a job: same registration pattern as the farmer.
-		EmployeeJobs.register(new ChefJob());
-		// The guard is the job that fights the hostile mobs around the employee.
-		EmployeeJobs.register(new GuardJob());
+		// The jobs that ship with the mod, registered once on both sides in the
+		// order the job stick cycles them.
+		EmployeeJobs.registerBuiltInJobs();
 		EntityInitializer.initialize("deus.paperwork");
 
 		LOGGER.info("{} Core Initialized.", MOD_ID);

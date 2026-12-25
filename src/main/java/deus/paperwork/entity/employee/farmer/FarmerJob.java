@@ -177,6 +177,14 @@ public final class FarmerJob implements EmployeeJob {
 		}
 	}
 
+	/// The work-area stick report of a plot: whether it has farmland.
+	@Override
+	public String workAreaReport(MobEmployee mob, PoscArea.Area2D area) {
+		boolean hasFarmland = MobWorldAccess.getBlocksInArea3D(area).stream()
+			.anyMatch(p -> mob.world.getBlockType(p).id() == Blocks.FARMLAND_DIRT.id());
+		return "[Work area check] " + (hasFarmland ? "OK: farmland found." : "MISSING farmland.");
+	}
+
 	/// The farmer needs farmland in its work area.
 	@Override
 	public String missingZoneItems(MobEmployee mob, PoscArea.Area2D workArea) {

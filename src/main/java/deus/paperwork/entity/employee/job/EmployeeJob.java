@@ -78,6 +78,13 @@ public interface EmployeeJob {
 	/// Alert to show when the job's own station is missing; empty if the job has none.
 	Optional<EmployeeAlert> missingStationAlert(MobEmployee mob);
 
+	/// The report the work-area stick shows after a zone is assigned to an
+	/// employee of this job (whether the zone has what the job needs).
+	/// Null or blank means the job has nothing to report.
+	default String workAreaReport(MobEmployee mob, PoscArea.Area2D workArea) {
+		return null;
+	}
+
 	/// Clears the job's own stations (firing the employee).
 	void clearStations(MobEmployee mob);
 

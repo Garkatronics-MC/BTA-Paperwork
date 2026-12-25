@@ -1,5 +1,9 @@
 package deus.paperwork.entity.employee.job;
 
+import deus.paperwork.entity.employee.chef.ChefJob;
+import deus.paperwork.entity.employee.farmer.FarmerJob;
+import deus.paperwork.entity.employee.guard.GuardJob;
+
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +24,7 @@ public final class EmployeeJobs {
 
 	public static final String PLAIN_ID  = "plain";
 	public static final String FARMER_ID = "farmer";
+	public static final String CHEF_ID   = "chef";
 	public static final String GUARD_ID  = "guard";
 
 	private static final Map<String, EmployeeJob> REGISTRY = new LinkedHashMap<>();
@@ -29,6 +34,35 @@ public final class EmployeeJobs {
 	}
 
 	private EmployeeJobs() {}
+
+	/// Registers the jobs that ship with the mod in the order the job stick
+	/// cycles them: plain, farmer, chef, guard. Idempotent, so the mod
+	/// initializer and the tests can both call it.
+	public static void registerBuiltInJobs() {
+		if (REGISTRY.containsKey(FARMER_ID)) {
+			return;
+		}
+		register(new FarmerJob());
+		register(new ChefJob());
+		register(new GuardJob());
+	}
+
+	/// The id of the job after {@code currentId} in the cycle; the plain job
+	/// after the last one. An unknown id starts the cycle from the first job.
+	public static String nextJobId(String currentId) {
+		List<EmployeeJob> jobs = List.copyOf(REGISTRY.values());
+		if (jobs.isEmpty()) {
+			throw new IllegalStateException("No employee job is registered");
+		}
+		int current = -1;
+		for (int i = 0; i < jobs.size(); i++) {
+			if (jobs.get(i).id().equals(currentId)) {
+				current = i;
+				break;
+			}
+		}
+		return jobs.get((current + 1) % jobs.size()).id();
+	}
 
 	/// Registers a job. Fails when its id is already taken.
 	public static void register(EmployeeJob job) {

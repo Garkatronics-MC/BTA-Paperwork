@@ -33,7 +33,6 @@ import java.util.Optional;
 public final class GuardJob implements EmployeeJob {
 
 	/// Stable id del oficio ("guard"), persistido en NBT y sincronizado al cliente.
-	public static final String GUARD_ID = EmployeeJobs.GUARD_ID;
 
 	@Override
 	public String id() {
