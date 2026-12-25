@@ -8,6 +8,7 @@ import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
+import deus.paperwork.core.ai.pathfinding.Reach;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.block.Blocks;
 import net.minecraft.core.block.entity.TileEntityChest;
@@ -117,21 +118,15 @@ public class CookTask implements Task {
 	private TilePosc fuelChest = null;
 	/// Ticks spent waiting for the current furnace smelt.
 	private int smeltTicks = 0;
-	/// The walkable tile the chef walks to instead of the solid chest/furnace,
-	/// and the target it belongs to.
-	private TilePosc approachTarget = null;
-	private TilePosc approachFor = null;
-	/// Ticks spent in the current walking phase.
-	private int moveTicks = 0;
-	/// The phase seen on the previous tick, to reset {@link #moveTicks} when a
-	/// new walk starts.
-	private Phase observedPhase = null;
-
+	/// The walk to a chest or station: approach tile, reach, line of sight
+	/// and timeout all live in Reach.
+	private final Reach<TilePosc> reach;
 	private final ItemStore inventory;
 
 	public CookTask(MobEmployee mob) {
 		this.mob = mob;
 		this.inventory = ItemStore.of(mob.inventory);
+		this.reach = Reach.forEmployee(mob, ACTION_REACH, MOVE_TIMEOUT_TICKS);
 	}
 
 	@Override
@@ -178,11 +173,6 @@ public class CookTask implements Task {
 		PoscArea.Area2D area = areaOpt.get();
 		if (!validateWorkArea(area)) {
 			return TaskStatus.FAILURE;
-		}
-
-		if (phase != observedPhase) {
-			observedPhase = phase;
-			moveTicks = 0;
 		}
 
 		switch (phase) {
@@ -365,12 +355,11 @@ public class CookTask implements Task {
 			case REFUEL_FURNACE -> {
 				if (cookStationPos == null) return TaskStatus.FAILURE;
 				// Walk back to the furnace before putting the coal in.
-				if (!atUsableTarget(cookStationPos)) {
-					if (!navigateToApproach(cookStationPos)) return TaskStatus.FAILURE;
-					if (moveTimedOut(cookStationPos)) return TaskStatus.FAILURE;
-					return TaskStatus.RUNNING;
-				}
+				Reach.Outcome toFurnace = reach.stepTo(cookStationPos);
+				if (toFurnace == Reach.Outcome.UNREACHABLE) return TaskStatus.FAILURE;
+				if (toFurnace == Reach.Outcome.MOVING) return TaskStatus.RUNNING;
 				mob.stopMoving();
+				reach.reset();
 				TileEntityFurnace furnace = getFurnace(cookStationPos);
 				if (furnace == null) return TaskStatus.FAILURE;
 				ItemStack coal = removeCoalFromInventory();
@@ -674,6 +663,7 @@ public class CookTask implements Task {
 		currentTarget = null;
 		cookStationPos = null;
 		currentStationIsFurnace = false;
+		reach.reset();
 		if (reason == StopReason.FAILED) {
 			// Never resume a failed cycle from the middle: the saved phase can
 			// point at a chest or station that no longer exists, so every retry
@@ -697,14 +687,14 @@ public class CookTask implements Task {
 	/// and moves to the next phase; fails when the walk takes too long.
 	private TaskStatus advanceTowards(Phase next) {
 		if (currentTarget == null) return TaskStatus.FAILURE;
-		if (!navigateToApproach(currentTarget)) return TaskStatus.FAILURE;
-		if (atUsableTarget(currentTarget)) {
+		Reach.Outcome outcome = reach.stepTo(currentTarget);
+		if (outcome == Reach.Outcome.UNREACHABLE) return TaskStatus.FAILURE;
+		if (outcome == Reach.Outcome.ARRIVED) {
 			mob.stopMoving();
 			currentTarget = null;
 			phase = next;
+			reach.reset();
 			persistState();
-		} else if (moveTimedOut(currentTarget)) {
-			return TaskStatus.FAILURE;
 		}
 		return TaskStatus.RUNNING;
 	}
@@ -777,38 +767,15 @@ public class CookTask implements Task {
 		return true;
 	}
 
-	/// Walks to the walkable tile next to {@code target} instead of the solid
-	/// block itself: pathfinding to a chest or furnace is what made the chef
-	/// go around the house and push against the wall behind it. Returns false
-	/// when the target has no usable side, so the caller can give up.
+	/// Starts (or continues) the walk to the walkable tile next to
+	/// {@code target} instead of the solid block itself. Returns false when the
+	/// target is unreachable, so the caller can give up.
 	private boolean navigateToApproach(TilePosc target) {
 		if (target == null) return false;
-		if (approachFor == null || !approachFor.equals(target)) {
-			approachFor = target;
-			approachTarget = EmployeeWalkValidator.approachTo(mob.world, target).orElse(null);
-			moveTicks = 0;
-			if (approachTarget == null) {
-				LOGGER.info("[Cook] {} has no walkable side to stand on", target);
-			}
+		if (reach.stepTo(target) == Reach.Outcome.UNREACHABLE) {
+			LOGGER.info("[Cook] {} is unreachable", target);
+			return false;
 		}
-		if (approachTarget == null) return false;
-		mob.navigateTo(approachTarget.x(), approachTarget.y(), approachTarget.z());
-		return true;
-	}
-
-	/// Whether the chef is close enough to use {@code target} and can actually
-	/// see it (not through a wall).
-	private boolean atUsableTarget(TilePosc target) {
-		return mob.near(target, ACTION_REACH)
-			&& EmployeeWalkValidator.canUse(mob.world, mob.x, mob.y, mob.z, target);
-	}
-
-	/// Advances the walk timer; true when this walk took too long and the
-	/// cycle should fail instead of orbiting the building.
-	private boolean moveTimedOut(TilePosc target) {
-		moveTicks++;
-		if (moveTicks <= MOVE_TIMEOUT_TICKS) return false;
-		LOGGER.info("[Cook] gave up walking to {} after {} ticks", target, MOVE_TIMEOUT_TICKS);
 		return true;
 	}
 

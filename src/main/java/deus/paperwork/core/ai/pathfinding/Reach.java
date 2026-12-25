@@ -55,6 +55,11 @@ public final class Reach<T> {
 	private TilePosc approach;
 	private int ticks;
 
+	/// A reach over any walker (a chasing guard, for instance).
+	public static <T> Reach<T> of(Walker<T> walker, int timeoutTicks) {
+		return new Reach<>(walker, timeoutTicks);
+	}
+
 	public Reach(Walker<T> walker, int timeoutTicks) {
 		this.walker = walker;
 		this.timeoutTicks = timeoutTicks;
