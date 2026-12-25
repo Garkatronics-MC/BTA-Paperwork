@@ -51,11 +51,14 @@ public class EntityPaperPlane extends Entity {
 	/// The synced colour of the plane: the DyeColor item metadata, or -1 for none.
 	private static final int DATA_COLOR = 2;
 	private static final int DATA_WET_STATE = 1;
+	/// The synced flight pitch in whole degrees (slight up/down tilt).
+	private static final int DATA_PITCH = 3;
+	private static final float MAX_PITCH_DEGREES = 20.0F;
 	private final int maxTimeUnderRain = 200;
 	private int currentTimeUnderRain = 0;
 	public WetState wetState = WetState.DRY;
-	private final double DEFAULT_GRAVITY = 0.008F;
-	private final double WET_GRAVITY = 0.028F;
+	private final double DEFAULT_GRAVITY = 0.02F;
+	private final double WET_GRAVITY = 0.05F;
 	private double currentGravity = DEFAULT_GRAVITY;
 
 	public EntityPaperPlane(World world) {
@@ -67,6 +70,7 @@ public class EntityPaperPlane extends Entity {
 	protected void defineSynchedData() {
 		this.entityData.define(DATA_WET_STATE, currentTimeUnderRain, Integer.class);
 		this.entityData.define(DATA_COLOR, (byte) DyeColor.WHITE.itemMeta, Byte.class);
+		this.entityData.define(DATA_PITCH, (byte) 0, Byte.class);
 	}
 
 	/// The texture of a plane of the given colour: one file per colour, with
@@ -126,7 +130,7 @@ public class EntityPaperPlane extends Entity {
 			this.yd *= 0.5;
 			this.zd *= 0.5;
 		} else {
-			float friction = 1.01F;
+			float friction = 0.99F;
 			if (this.onGround) {
 				friction = 0.5460001F;
 				int blockId = this.world.getBlockId(MathHelper.floor(this.x), MathHelper.floor(this.bb.minY) - 1, MathHelper.floor(this.z));
@@ -153,6 +157,23 @@ public class EntityPaperPlane extends Entity {
 				}
 			}
 		}
+		if (!this.world.isClientSide) {
+			this.updatePitch();
+		}
+	}
+
+	/// Tilts the plane a little toward where it is going: nose up while it
+	/// climbs, nose down while it falls, clamped to a slight angle.
+	void updatePitch() {
+		double horizontal = Math.sqrt(this.xd * this.xd + this.zd * this.zd);
+		double degrees = Math.toDegrees(Math.atan2(this.yd, Math.max(horizontal, 0.05)));
+		degrees = Math.max(-MAX_PITCH_DEGREES, Math.min(MAX_PITCH_DEGREES, degrees));
+		this.entityData.set(DATA_PITCH, (byte) Math.round(degrees));
+	}
+
+	/// The flight pitch in degrees: positive up, negative down.
+	public float getPitchDegrees() {
+		return this.entityData.getByte(DATA_PITCH);
 	}
 
 	@Override
@@ -172,6 +193,7 @@ public class EntityPaperPlane extends Entity {
 		this.wetState = WetState.get(currentTimeUnderRain);
 		this.entityData.set(DATA_WET_STATE, wetState.atUnderRainTime);
 		this.currentGravity = (wetState == WetState.DRY) ? DEFAULT_GRAVITY : WET_GRAVITY;
+		this.entityData.set(DATA_PITCH, (byte) 0);
 		if (compoundTag.containsKey("Color")) {
 			setColor(DyeColor.colorFromItemMeta(compoundTag.getInteger("Color")));
 		} else {

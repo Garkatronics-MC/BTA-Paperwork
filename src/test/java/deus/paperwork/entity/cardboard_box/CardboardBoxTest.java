@@ -108,4 +108,19 @@ class CardboardBoxTest {
 		assertFalse(restored.isEmpty(), "the captured clippy is back in the world");
 		assertTrue(restored.get(0).isSitting(), "the restored clippy keeps its saved state");
 	}
+	@Test
+	void theDefaultBoxCanUseEverySlotOfItsOwnSize() {
+		TestWorld world = new TestWorld();
+		EntityCardboardBox box = new EntityCardboardBox(world);
+		assertEquals(BoxSize.LARGE, box.getBoxSize());
+		assertEquals(BoxSize.LARGE.getSlots(), box.getContainerSize());
+
+		box.setItem(47, new ItemStack(Items.PAPER, 3));
+
+		assertEquals(3, box.getItem(47).stackSize);
+		box.setBoxSize(BoxSize.SMALL);
+		assertEquals(BoxSize.SMALL, box.getBoxSize());
+		assertEquals(9, box.getContainerSize());
+		assertNull(box.getItem(47));
+	}
 }

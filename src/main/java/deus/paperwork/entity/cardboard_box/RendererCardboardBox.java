@@ -14,7 +14,7 @@ public class RendererCardboardBox extends EntityRendererDefault<EntityCardboardB
 	protected void loadTexture(EntityCardboardBox entity) {
 		DyeColor color = entity.getColor();
 		if (color == null) {
-			bindTexture(entity.halloween
+			bindTexture(entity.isHalloween()
 				? "/assets/paperwork/textures/entity/cardboard_box/halloween/pumpkin.png"
 				: "/assets/paperwork/textures/entity/cardboard_box/texture.png");
 		} else {

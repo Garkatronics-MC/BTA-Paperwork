@@ -36,6 +36,7 @@ public class BigPaperPlaneRenderer extends EntityRendererDefault<EntityBigPaperP
 		// only bigger.
 		GLRenderer.modelM4f().translate((float) x, (float) y, (float) z);
 		GLRenderer.modelM4f().rotateY(org.joml.Math.toRadians(-yaw));
+		GLRenderer.modelM4f().rotateX(org.joml.Math.toRadians(-entity.getPitchDegrees()));
 		GLRenderer.modelM4f().scale(0.1625F, 0.1625F, -0.1625F);
 	}
 }

@@ -19,7 +19,6 @@ public abstract class EntityRendererDefault<T extends Entity> extends EntityRend
 		GLRenderer.enableState(State.BLEND);
 		GLRenderer.setBlendFunc(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA);
 		GLRenderer.disableState(State.CULL_FACE);
-		GLRenderer.setLightmapCoord2i(15, 15);
 
 		this.loadTexture(entity);
 		this.applyTransform(entity, x, y, z, yaw, partialTick);

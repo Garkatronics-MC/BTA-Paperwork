@@ -4,7 +4,7 @@ import deus.paperwork.entity.cardboard_box.BoxSize;
 import deus.paperwork.entity.cardboard_box.EntityCardboardBox;
 import deus.paperwork.item.ItemCardboardBox;
 import deus.paperwork.support.TestWorld;
-import net.minecraft.core.block.Blocks;
+import net.minecraft.core.player.inventory.container.ContainerSimple;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,6 +31,10 @@ class BoxSlotTest {
 		largeItem = new ItemCardboardBox("box_test_large", "paperwork:item/cardboard_box_large", 23092, BoxSize.LARGE);
 	}
 
+	private static ContainerSimple container(BoxSize size) {
+		return new ContainerSimple("box", size.getSlots());
+	}
+
 	private static EntityCardboardBox box(BoxSize size) {
 		EntityCardboardBox box = new EntityCardboardBox(new TestWorld());
 		box.setBoxSize(size);
@@ -39,7 +43,7 @@ class BoxSlotTest {
 
 	@Test
 	void aSmallBoxTakesAnythingButAnotherBox() {
-		BoxSlot slot = new BoxSlot(box(BoxSize.SMALL), 0, 0, 0);
+		BoxSlot slot = new BoxSlot(container(BoxSize.SMALL), BoxSize.SMALL, false, 0, 0, 0);
 
 		assertTrue(slot.mayPlace(new ItemStack(Items.PAPER, 1)));
 		assertFalse(slot.mayPlace(new ItemStack(smallItem, 1)));
@@ -49,22 +53,20 @@ class BoxSlotTest {
 
 	@Test
 	void aLargerBoxTakesSmallerBoxesButNotItsOwnSizeOrBigger() {
-		BoxSlot large = new BoxSlot(box(BoxSize.LARGE), 0, 0, 0);
+		BoxSlot large = new BoxSlot(container(BoxSize.LARGE), BoxSize.LARGE, false, 0, 0, 0);
 
 		assertTrue(large.mayPlace(new ItemStack(smallItem, 1)));
 		assertTrue(large.mayPlace(new ItemStack(regularItem, 1)));
 		assertFalse(large.mayPlace(new ItemStack(largeItem, 1)));
 
-		BoxSlot regular = new BoxSlot(box(BoxSize.REGULAR), 0, 0, 0);
+		BoxSlot regular = new BoxSlot(container(BoxSize.REGULAR), BoxSize.REGULAR, false, 0, 0, 0);
 		assertTrue(regular.mayPlace(new ItemStack(smallItem, 1)));
 		assertFalse(regular.mayPlace(new ItemStack(regularItem, 1)));
 	}
 
 	@Test
 	void aLockedBoxTakesNothing() {
-		EntityCardboardBox locked = box(BoxSize.LARGE);
-		locked.setSavedBlockId(Blocks.STONE.id());
-		BoxSlot slot = new BoxSlot(locked, 0, 0, 0);
+		BoxSlot slot = new BoxSlot(container(BoxSize.LARGE), BoxSize.LARGE, true, 0, 0, 0);
 
 		assertFalse(slot.mayPlace(new ItemStack(Items.PAPER, 1)));
 	}

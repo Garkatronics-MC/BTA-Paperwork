@@ -49,9 +49,9 @@ item.cardboard_box_large.name=Large Cardboard Box
 item.cardboard_box_regular.name=Regular Cardboard Box
 
 # Misc Items
-item.closed_letter.name=Closed Letter
-item.letter.name=Letter
-item.stapler.name=Stapler
+item.paperwork.closed_letter.name=Closed Letter
+item.paperwork.letter.name=Letter
+item.paperwork.stapler.name=Stapler
 item.iron_nugget.name=Iron Nugget
 item.pencil.name=Pencil
 
@@ -75,6 +75,7 @@ entity.paperwork.donut.name=Donut
 entity.paperwork.paperplane.name=Paper Plane
 entity.paperwork.entity_big_paperplane.name=Big Paper Plane
 entity.paperwork.cardboard_box.name=Cardboard Box
+entity.paperwork.cardboard_box.locked.name=Cardboard Box (captured)
 entity.paperwork.gift_box.name=Gift Box
 entity.paperwork.office_chair.name=Office Chair
 entity.paperwork.entity_stapler_projectile.name=Staple

@@ -57,7 +57,9 @@ class LanguageFileTest {
 		}
 
 		for (String item : ITEM_KEYS) {
-			assertTrue(keys.contains("item." + item + ".name"), "missing item." + item + ".name");
+			String prefix = item.equals("letter") || item.equals("closed_letter") || item.equals("stapler")
+				? "item.paperwork." : "item.";
+			assertTrue(keys.contains(prefix + item + ".name"), "missing " + prefix + item + ".name");
 		}
 		for (String entity : ENTITY_IDS) {
 			assertTrue(keys.contains("entity.paperwork." + entity + ".name"),

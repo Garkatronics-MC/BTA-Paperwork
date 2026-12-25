@@ -35,7 +35,7 @@ public class ItemPaperPlane extends ItemColored {
 			// Throw it
 			float yaw = player.yRot * 0.017453292F;
 			float pitch = player.xRot * 0.017453292F;
-			float speed = 0.95F;
+			float speed = 0.8F;
 
 			paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
 

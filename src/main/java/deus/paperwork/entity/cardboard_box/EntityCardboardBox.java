@@ -43,11 +43,14 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	private final double DEFAULT_GRAVITY = 0.1F;
 
-	private ItemStack[] chestContents = new ItemStack[36];
-	private BoxSize boxSize = BoxSize.LARGE;
-	public boolean slotsLocked = false;
-	private DyeColor color = null;
-	public boolean halloween = false;
+	/// Synched box data: the size, lock, colour and halloween flag must reach
+	/// the client so the screen/menu and the renderer match the server box.
+	private static final int DATA_BOX_SIZE = 1;
+	private static final int DATA_LOCKED = 2;
+	private static final int DATA_COLOR = 3;
+	private static final int DATA_HALLOWEEN = 4;
+
+	private ItemStack[] chestContents = new ItemStack[BoxSize.LARGE.getSlots()];
 	private int savedBlockId = 0;
 	private int savedBlockMeta = 0;
 	private CompoundTag entityCompoundTag = null;
@@ -59,7 +62,8 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	public EntityCardboardBox(@Nullable World world) {
 		super(Objects.requireNonNull(world));
-		this.setSize(0.8F, 0.8F);
+		this.chestContents = new ItemStack[getContainerSize()];
+		this.setSize(getBoxSize().getSize(), getBoxSize().getSize());
 	}
 
 	public NamespaceID getSavedEntityNamespaceId() {
@@ -71,19 +75,39 @@ public class EntityCardboardBox extends Entity implements Container {
 	}
 
 	public BoxSize getBoxSize() {
-		return boxSize;
+		BoxSize[] sizes = BoxSize.values();
+		int ordinal = entityData.getByte(DATA_BOX_SIZE);
+		return sizes[ordinal >= 0 && ordinal < sizes.length ? ordinal : BoxSize.LARGE.ordinal()];
 	}
 
 	public boolean isLocked() {
-		return slotsLocked || savedEntityNamespaceId != null || savedEntityClass != null || savedBlockId != 0;
+		return entityData.getByte(DATA_LOCKED) != 0
+			|| savedEntityNamespaceId != null || savedEntityClass != null || savedBlockId != 0;
+	}
+
+	private void setLocked(boolean locked) {
+		entityData.set(DATA_LOCKED, (byte) (locked ? 1 : 0));
 	}
 
 	public DyeColor getColor() {
-		return color;
+		byte raw = entityData.getByte(DATA_COLOR);
+		return raw < 0 ? null : DyeColor.colorFromItemMeta(raw);
+	}
+
+	public void setColor(@Nullable DyeColor color) {
+		entityData.set(DATA_COLOR, (byte) (color == null ? -1 : color.itemMeta));
+	}
+
+	public boolean isHalloween() {
+		return entityData.getByte(DATA_HALLOWEEN) != 0;
+	}
+
+	public void setHalloween(boolean halloween) {
+		entityData.set(DATA_HALLOWEEN, (byte) (halloween ? 1 : 0));
 	}
 
 	public void setBoxSize(BoxSize boxSize) {
-		this.boxSize = boxSize;
+		entityData.set(DATA_BOX_SIZE, (byte) boxSize.ordinal());
 		this.setSize(boxSize.getSize(), boxSize.getSize());
 
 		ItemStack[] newContents = new ItemStack[getContainerSize()];
@@ -96,7 +120,7 @@ public class EntityCardboardBox extends Entity implements Container {
 	public void setSavedBlockId(int savedBlockId) {
 		this.savedBlockId = savedBlockId;
 		if (savedBlockId != 0) {
-			this.slotsLocked = true;
+			setLocked(true);
 		}
 	}
 
@@ -117,20 +141,22 @@ public class EntityCardboardBox extends Entity implements Container {
 		tileEntity.writeToNBT(entityCompoundTag);
 		savedEntityNamespaceId = TileEntityDispatcher.getIDFromClass(tileEntity.getClass());
 		this.savedTileEntityClass = tileEntity.getClass().getName();
-		this.slotsLocked = true;
+		setLocked(true);
 	}
 
 
 	public double getMaxWeight() {
-		return boxSize.getMaxWeight();
+		return getBoxSize().getMaxWeight();
 	}
 
 	public int getContainerSize() {
-		return boxSize.getSlots();
+		return getBoxSize().getSlots();
 	}
 
 	public String getNameTranslationKey() {
-		return "entity.paperwork.cardboard_box.name";
+		return isLocked()
+			? "entity.paperwork.cardboard_box.locked.name"
+			: "entity.paperwork.cardboard_box.name";
 	}
 
 	public int getMaxStackSize() {
@@ -139,6 +165,10 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	@Override
 	protected void defineSynchedData() {
+		entityData.define(DATA_BOX_SIZE, (byte) BoxSize.LARGE.ordinal(), Byte.class);
+		entityData.define(DATA_LOCKED, (byte) 0, Byte.class);
+		entityData.define(DATA_COLOR, (byte) -1, Byte.class);
+		entityData.define(DATA_HALLOWEEN, (byte) 0, Byte.class);
 	}
 
 	@Override
@@ -173,7 +203,7 @@ public class EntityCardboardBox extends Entity implements Container {
 		}
 		savedBlockId = compoundTag.getInteger("SavedBlockID");
 		savedBlockMeta = compoundTag.getInteger("SavedBlockMeta");
-		halloween = compoundTag.getBoolean("Halloween");
+		setHalloween(compoundTag.getBoolean("Halloween"));
 		if (compoundTag.containsKey("EntityCompoundTag")) {
 			entityCompoundTag = compoundTag.getCompound("EntityCompoundTag");
 		}
@@ -191,9 +221,11 @@ public class EntityCardboardBox extends Entity implements Container {
 			}
 		}
 		if (compoundTag.containsKey("Color")) {
-			color = DyeColor.colorFromItemMeta(compoundTag.getInteger("Color"));
+			setColor(DyeColor.colorFromItemMeta(compoundTag.getInteger("Color")));
+		} else {
+			setColor(null);
 		}
-		this.slotsLocked = savedBlockId != 0 || savedEntityClass != null || savedEntityNamespaceId != null;
+		setLocked(savedBlockId != 0 || savedEntityClass != null || savedEntityNamespaceId != null);
 	}
 
 	@Override
@@ -202,8 +234,9 @@ public class EntityCardboardBox extends Entity implements Container {
 		compoundTag.putInt("BoxSize", this.getBoxSize().ordinal());
 		compoundTag.putInt("SavedBlockID", savedBlockId);
 		compoundTag.putInt("SavedBlockMeta", savedBlockMeta);
-		compoundTag.putBoolean("Halloween", halloween);
+		compoundTag.putBoolean("Halloween", isHalloween());
 
+		DyeColor color = getColor();
 		if (color != null) {
 			compoundTag.putInt("Color", color.itemMeta);
 		}
@@ -240,7 +273,7 @@ public class EntityCardboardBox extends Entity implements Container {
 
 
 	private void updateWeightStatus() {
-		// slotsLocked = gravity < boxSize.getMaxWeight();
+		// The lock (captured block/entity) is synced through the entity data.
 	}
 
 	private double calcGravity() {
@@ -304,39 +337,42 @@ public class EntityCardboardBox extends Entity implements Container {
 	@Override
 	public boolean interact(@NotNull Player player) {
 		if (player.isSneaking() && player.getHeldObject() == null && player.getHeldItem() == null) {
-			player.setHeldObject(new CarriedEntity(player, this).setXYZ(boxSize.getX(), boxSize.getY(), boxSize.getZ()));
+			player.setHeldObject(new CarriedEntity(player, this).setXYZ(getBoxSize().getX(), getBoxSize().getY(), getBoxSize().getZ()));
 			remove();
 		} else {
 			ItemStack itemStack = player.getCurrentEquippedItem();
 
 			if (itemStack != null && (itemStack.itemID == Items.TOOL_SHEARS.id || itemStack.itemID == Items.TOOL_SHEARS_STEEL.id)) {
 				dropAdditionalContent();
-				halloween = false;
-				color = null;
+				setHalloween(false);
+				setColor(null);
 				return true;
 			}
 
 			if (itemStack != null && itemStack.itemID == Blocks.PUMPKIN_CARVED_IDLE.asItem().id) {
-				halloween = !halloween;
+				setHalloween(!isHalloween());
 				return true;
 			}
 
 			if (itemStack != null && itemStack.itemID == Items.PAPER.id) {
 				CompoundTag data = itemStack.getData();
 				if (data.containsKey("Color")) {
-					color = DyeColor.colorFromItemMeta(data.getInteger("Color"));
+					setColor(DyeColor.colorFromItemMeta(data.getInteger("Color")));
 					itemStack.consumeItem(player);
 				}
-			} else if (player instanceof deus.paperwork.core.api.IPaperworkDisplay display) {
-				display.paperwork$displayCardboardBoxScreen(this);
+			} else if (!player.world.isClientSide) {
+				// The server opens a synced container; the client shows the box screen
+				// for it (see PlayerLocalMixin / ScreenCardboardBox).
+				player.displayContainerScreen(this);
 			}
 		}
 		return true;
 	}
 
 	public void dropAdditionalContent() {
-		if (halloween) dropItem(Blocks.PUMPKIN_CARVED_IDLE.id(), 1);
+		if (isHalloween()) dropItem(Blocks.PUMPKIN_CARVED_IDLE.id(), 1);
 
+		DyeColor color = getColor();
 		if (color != null) {
 			ItemStack c = new ItemStack(Items.PAPER, 1);
 			CompoundTag data = c.getData();
@@ -369,7 +405,7 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	/// The box item of the size of this box.
 	private net.minecraft.core.item.Item boxItem() {
-		return switch (boxSize) {
+		return switch (getBoxSize()) {
 			case SMALL -> PaperworkItems.CARDBOARD_BOX_SMALL;
 			case MEDIUM -> PaperworkItems.CARDBOARD_BOX_MEDIUM;
 			case REGULAR -> PaperworkItems.CARDBOARD_BOX_REGULAR;
@@ -454,14 +490,16 @@ public class EntityCardboardBox extends Entity implements Container {
 		this.savedTileEntityClass = null;
 		this.savedEntityNamespaceId = null;
 		this.entityCompoundTag = null;
-		this.slotsLocked = false;
+		setLocked(false);
 	}
 
 	public @Nullable ItemStack getItem(int index) {
+		if (index < 0 || index >= this.chestContents.length) return null;
 		return this.chestContents[index];
 	}
 
 	public void setItem(int index, @Nullable ItemStack itemstack) {
+		if (index < 0 || index >= this.chestContents.length) return;
 		this.chestContents[index] = itemstack;
 		if (itemstack != null && itemstack.stackSize > this.getMaxStackSize()) {
 			itemstack.stackSize = this.getMaxStackSize();
@@ -470,6 +508,7 @@ public class EntityCardboardBox extends Entity implements Container {
 	}
 
 	public @Nullable ItemStack removeItem(int index, int takeAmount) {
+		if (index < 0 || index >= this.chestContents.length) return null;
 		if (this.chestContents[index] != null) {
 			ItemStack itemstack1;
 			if (this.chestContents[index].stackSize <= takeAmount) {
@@ -504,7 +543,7 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	@Override
 	public boolean locked(int slot) {
-		return Container.super.locked(slot);
+		return isLocked();
 	}
 
 	@Override
@@ -519,7 +558,7 @@ public class EntityCardboardBox extends Entity implements Container {
 		EntityDispatcher.EntityDispatcherEntry<?> entry =
 			EntityDispatcher.getInstance().entryForClass((Class) entity.getClass());
 		this.savedEntityNamespaceId = entry == null ? null : entry.namespaceID;
-		this.slotsLocked = true;
+		setLocked(true);
 	}
 
 	@Override

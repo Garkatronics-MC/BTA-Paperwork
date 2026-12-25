@@ -7,6 +7,7 @@ import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.util.helper.MathHelper;
 import net.minecraft.core.world.World;
+import org.joml.primitives.AABBdc;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -102,6 +103,22 @@ public class EntityChair extends Entity {
 	@Override
 	public boolean isPushable() {
 		return true;
+	}
+
+	@Override
+	public boolean hasCollision() {
+		return true;
+	}
+
+	@Override
+	public AABBdc getCollisionAABB() {
+		return bb;
+	}
+
+	/// Chairs collide with each other, and only with each other.
+	@Override
+	public boolean collidesWith(Entity other) {
+		return other instanceof EntityChair;
 	}
 
 	@Override

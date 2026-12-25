@@ -1,6 +1,6 @@
 package deus.paperwork.gui.cardboard_box;
 
-import deus.paperwork.entity.cardboard_box.EntityCardboardBox;
+import deus.paperwork.entity.cardboard_box.BoxSize;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.InventoryAction;
 import net.minecraft.core.entity.player.Player;
@@ -13,15 +13,15 @@ import org.jetbrains.annotations.NotNull;
 /// size) and the player inventory below. A locked box has no item slots.
 public class MenuCardboardBox extends MenuAbstract {
 
-	private final EntityCardboardBox container;
+	private final Container boxContainer;
 	private final int numberOfRows;
 	private final int numberOfSlots = 9;
 
-	public MenuCardboardBox(Container playerContainer, EntityCardboardBox container) {
-		this.container = container;
-		this.numberOfRows = container.getContainerSize() / 9;
+	public MenuCardboardBox(Container playerContainer, Container boxContainer, BoxSize boxSize, boolean locked) {
+		this.boxContainer = boxContainer;
+		this.numberOfRows = boxContainer.getContainerSize() / 9;
 
-		if (container.isLocked()) {
+		if (locked) {
 			return;
 		}
 
@@ -29,7 +29,7 @@ public class MenuCardboardBox extends MenuAbstract {
 
 		for (int row = 0; row < this.numberOfRows; ++row) {
 			for (int col = 0; col < numberOfSlots; ++col) {
-				this.addSlot(new BoxSlot(container, col + row * 9, 8 + col * 18, 18 + row * 18));
+				this.addSlot(new BoxSlot(boxContainer, boxSize, false, col + row * 9, 8 + col * 18, 18 + row * 18));
 			}
 		}
 
@@ -71,6 +71,6 @@ public class MenuCardboardBox extends MenuAbstract {
 
 	@Override
 	public boolean stillValid(Player entityplayer) {
-		return this.container.stillValid(entityplayer);
+		return this.boxContainer.stillValid(entityplayer);
 	}
 }

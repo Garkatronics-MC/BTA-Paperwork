@@ -27,6 +27,16 @@ public class PaperPlaneRenderer extends EntityRendererDefault<EntityPaperPlane> 
 	protected StaticEntityModel getModel(EntityPaperPlane entity, float partialTick) {
 		return this.getModel("main");
 	}
+
+	@Override
+	protected void applyTransform(EntityPaperPlane entity, double x, double y, double z, float yaw, float partialTick) {
+		GLRenderer.modelM4f().translate((float) x, (float) y, (float) z);
+		GLRenderer.modelM4f().rotateY(org.joml.Math.toRadians(-yaw));
+		// The nose is the model's -Z after the z-flip; a positive X rotation
+		// would point it down, so the pitch is negated to nose-up on climb.
+		GLRenderer.modelM4f().rotateX(org.joml.Math.toRadians(-entity.getPitchDegrees()));
+		GLRenderer.modelM4f().scale(0.0625F, 0.0625F, -0.0625F);
+	}
 }
 
 

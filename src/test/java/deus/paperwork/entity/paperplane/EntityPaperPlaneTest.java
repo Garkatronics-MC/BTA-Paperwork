@@ -82,4 +82,26 @@ class EntityPaperPlaneTest {
 
 		assertEquals(EntityPaperPlane.WetState.DRY, plane.getWetState());
 	}
+	@Test
+	void thePitchFollowsTheFlightDirectionAndStaysSlight() {
+		TestWorld world = new TestWorld();
+		EntityPaperPlane plane = new EntityPaperPlane(world);
+
+		plane.xd = 0.4;
+		plane.yd = 0.4;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() > 0, "climbing tilts the nose up: " + plane.getPitchDegrees());
+
+		plane.yd = -0.8;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() < 0, "falling tilts the nose down: " + plane.getPitchDegrees());
+
+		plane.xd = 0.01;
+		plane.yd = 5.0;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() <= 20, "the tilt stays slight: " + plane.getPitchDegrees());
+		plane.yd = -5.0;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() >= -20, "the tilt stays slight: " + plane.getPitchDegrees());
+	}
 }
