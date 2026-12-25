@@ -3,7 +3,7 @@ package deus.paperwork.entity.employee;
 import com.mojang.nbt.tags.CompoundTag;
 import deus.brainless.agent.Agent;
 import deus.brainless.agent.AgentMob;
-import deus.brainless.goap.GoapState;
+import deus.brainless.agent.Snapshot;
 import deus.paperwork.Paperwork;
 import deus.paperwork.core.ai.pathfinding.EmployeeDoors;
 import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
@@ -412,21 +412,31 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		return job().buildAgent(this, traits(), stats(), stations());
 	}
 
+	/// Pre-brain work: doors, guidance and the base recharge run before the
+	/// brain evaluates the snapshot.
 	@Override
-	protected void sense(Agent agent) {
+	protected Snapshot snapshot() {
+		EmployeeDoors.openAround(this.world, this.bb, 0.3);
+		EmployeeDoors.guideThrough(this.world, this);
+		rechargeAtStations();
+		return super.snapshot();
+	}
+
+	@Override
+	protected void addSenses(Snapshot.Builder senses) {
 		// vanilla health -> [0, 1] drive input, then natural drift, then fresh inputs
 		stats.syncHealth(this.getHealth(), this.getMaxHealth());
-		super.sense(agent);
 		stats.tick();
-		stats.set(agent);
-		job().sense(this, agent);
+		traits.addTo(senses);
+		stats.addTo(senses);
+		job().sense(this, senses);
 		refreshWorkAvailability();
 		refreshSocialPartnerAvailability();
 		refreshFoodAvailability();
-		agent.sense("work_available", workAvailable ? 1.0 : 0.0);
-		agent.sense("food_available", foodAvailable ? 1.0 : 0.0);
-		agent.sense("rest_available", restArea.isPresent() ? 1.0 : 0.0);
-		agent.sense(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, socialPartnerAvailable ? 1.0 : 0.0);
+		senses.set("work_available", workAvailable ? 1.0 : 0.0);
+		senses.set("food_available", foodAvailable ? 1.0 : 0.0);
+		senses.set("rest_available", restArea.isPresent() ? 1.0 : 0.0);
+		senses.set(MobEmployeeAgent.SOCIAL_PARTNER_INPUT, socialPartnerAvailable ? 1.0 : 0.0);
 	}
 
 	/// Refreshes the cached work availability. Without work the desire to work
@@ -569,17 +579,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		super.damageEntity(applied, type);
 	}
 
-	@Override
-	protected GoapState worldState() {
-		GoapState state = super.worldState();
-		state.set("attacked", 0f);
-		state.set("fled", 0f);
-		state.set("safe", 0f);
-		state.set("wandered", 0f);
-		state.set("socialized", 0f);
-		return state;
-	}
-
 	// ------------------------------------------------------------------ stations
 
 	/// Live view of the workplace: the base stations (food, rest) plus the ones
@@ -656,23 +655,19 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	// ------------------------------------------------------------------ ticking
 
-	/// The brain tick: server only. The client never runs the AI, it only
+	/// Post-brain work: server only. The client never runs the AI, it only
 	/// draws what the server publishes (see onLivingUpdate).
 	///
-	/// The order matters and it is the one of the old farmer: the base
-	/// recharge (food/rest), then the brain tick, and the recharge of the job
-	/// AFTER the brain. The planner has to see the same work drive it saw
-	/// before the refactor, so the job recharge cannot be added before the
-	/// brain evaluates it.
+	/// The brain tick itself runs in {@code AgentMob.tick()} before the mob's
+	/// movement update; the doors, guidance and base recharge (food/rest) run
+	/// before it in {@link #snapshot()}, while the recharge and work of the job
+	/// run here, AFTER the brain, so the planner sees the same work drive it
+	/// saw before the refactor.
 	@Override
 	protected void updateAI() {
 		if (this.world.isClientSide || this.noAI) {
 			return;
 		}
-		EmployeeDoors.openAround(this.world, this.bb, 0.3);
-		EmployeeDoors.guideThrough(this.world, this);
-		rechargeAtStations();            // the base one (food/rest)
-		super.updateAI();                // the brain
 		job().recharge(this, stats());   // the one of the job, AFTER the brain
 		job().work(this);                // what the job does in the world
 		publishHudState();

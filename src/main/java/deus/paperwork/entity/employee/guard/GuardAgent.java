@@ -1,8 +1,8 @@
 package deus.paperwork.entity.employee.guard;
 
 import deus.brainless.agent.Agent;
-import deus.brainless.agent.Goal;
 import deus.brainless.drive.Drive;
+import deus.brainless.goap.Goal;
 import deus.brainless.goap.GoapState;
 import deus.brainless.limbic.Temperament;
 import deus.paperwork.core.ai.PaperworkDrives;
@@ -45,8 +45,8 @@ public final class GuardAgent {
 		return EmployeeBrain.Extension.builder()
 			.temperament(GuardAgent::extendGuardTemperament)
 			.goals(GuardAgent::guardGoal)
-			.task("approach", action -> new GuardApproach(mob))
-			.task("strike", action -> new GuardAttack(mob))
+			.task("approach", body -> new GuardApproach(mob))
+			.task("strike", body -> new GuardAttack(mob))
 			.build();
 	}
 

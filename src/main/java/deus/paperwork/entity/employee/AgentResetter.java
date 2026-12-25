@@ -1,5 +1,6 @@
 package deus.paperwork.entity.employee;
 
+import deus.brainless.agent.Agent;
 import deus.brainless.agent.AgentMob;
 import deus.paperwork.core.mixin.IAgentMob;
 
@@ -12,12 +13,12 @@ public final class AgentResetter {
 
 	private AgentResetter() {}
 
-	/// Stops the running task and drops the cached agent, so the next
+	/// Cancels the running task and drops the cached agent, so the next
 	/// agent() call rebuilds it from the current job strategy.
 	///
-	/// The order matters: clear() first, so the running task (Farm, Eat, ...)
-	/// is cancelled while the old brain is still in place; only then the
-	/// agent is dropped.
+	/// The order matters: cancel first, so the running task (Farm, Eat, ...)
+	/// is stopped while the old brain is still in place; only then the agent
+	/// is dropped.
 	public static void reset(AgentMob mob) {
 		if (mob == null) {
 			throw new IllegalArgumentException("Cannot reset the brain of a null mob");
@@ -31,7 +32,10 @@ public final class AgentResetter {
 				+ ": the Brainless agent accessor (deus.paperwork.core.mixin.IAgentMob) is not applied."
 				+ " Is the paperwork mixin config enabled?");
 		}
-		mob.controller().clear();
+		Agent current = accessor.paperwork$getAgent();
+		if (current != null) {
+			current.cancelCurrent();
+		}
 		accessor.paperwork$setAgent(null);
 	}
 

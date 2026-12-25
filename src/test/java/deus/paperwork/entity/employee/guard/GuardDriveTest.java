@@ -29,11 +29,11 @@ class GuardDriveTest {
 	@Test
 	@DisplayName("sin objetivo no se propone ningún drive de guardia (deja vagar)")
 	void noTargetProposesNoGuardDrive() {
-		Psyche psyche = new Psyche(GuardAgent.buildTemperament());
+		Psyche psyche = new Psyche(GuardAgent.buildTemperament().compile());
 		psyche.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
 		// guard_has_target keeps its default of 0: there is nothing to fight.
 
-		List<Proposal> proposals = psyche.probe();
+		List<Proposal> proposals = psyche.proposals();
 
 		assertFalse(hasDrive(proposals, PaperworkDrives.GUARD_MELEE), "melee without target");
 		assertFalse(hasDrive(proposals, PaperworkDrives.GUARD_RANGED), "ranged without target");
@@ -42,11 +42,11 @@ class GuardDriveTest {
 	@Test
 	@DisplayName("objetivo cuerpo a cuerpo propone el drive melee, no el ranged")
 	void meleeTargetProposesMelee() {
-		Psyche psyche = new Psyche(GuardAgent.buildTemperament());
+		Psyche psyche = new Psyche(GuardAgent.buildTemperament().compile());
 		psyche.set(GuardAgent.GUARD_HAS_TARGET_INPUT, 1.0);
 		psyche.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
 
-		List<Proposal> proposals = psyche.probe();
+		List<Proposal> proposals = psyche.proposals();
 
 		assertTrue(hasDrive(proposals, PaperworkDrives.GUARD_MELEE), "melee target");
 		assertFalse(hasDrive(proposals, PaperworkDrives.GUARD_RANGED), "melee target must not be ranged");
@@ -55,11 +55,11 @@ class GuardDriveTest {
 	@Test
 	@DisplayName("objetivo a distancia propone el drive ranged, no el melee")
 	void rangedTargetProposesRanged() {
-		Psyche psyche = new Psyche(GuardAgent.buildTemperament());
+		Psyche psyche = new Psyche(GuardAgent.buildTemperament().compile());
 		psyche.set(GuardAgent.GUARD_HAS_TARGET_INPUT, 1.0);
 		psyche.set(GuardAgent.GUARD_MODE_INPUT, 1.0);
 
-		List<Proposal> proposals = psyche.probe();
+		List<Proposal> proposals = psyche.proposals();
 
 		assertTrue(hasDrive(proposals, PaperworkDrives.GUARD_RANGED), "ranged target");
 		assertFalse(hasDrive(proposals, PaperworkDrives.GUARD_MELEE), "ranged target must not be melee");
@@ -68,18 +68,18 @@ class GuardDriveTest {
 	@Test
 	@DisplayName("con objetivo, el hambre no aparta al guardia del combate")
 	void aTargetSuppressesHunger() {
-		Psyche psyche = new Psyche(GuardAgent.buildTemperament());
+		Psyche psyche = new Psyche(GuardAgent.buildTemperament().compile());
 		psyche.set("hunger", 1.0);
 
 		// Without a target, extreme hunger proposes HUNGER as usual.
 		psyche.set(GuardAgent.GUARD_HAS_TARGET_INPUT, 0.0);
-		assertTrue(hasDrive(psyche.probe(), Drives.HUNGER), "hungry without target");
+		assertTrue(hasDrive(psyche.proposals(), Drives.HUNGER), "hungry without target");
 
 		// With a hostile nearby, a healthy guard keeps fighting: even if hunger
 		// is proposed, combat wins arbitration.
 		psyche.set(GuardAgent.GUARD_HAS_TARGET_INPUT, 1.0);
 		psyche.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
-		List<Proposal> inCombat = psyche.probe();
+		List<Proposal> inCombat = psyche.proposals();
 		Proposal melee = proposal(inCombat, PaperworkDrives.GUARD_MELEE);
 		Proposal hunger = proposal(inCombat, Drives.HUNGER);
 		assertNotNull(melee, "a healthy guard must keep the combat drive");
@@ -90,14 +90,14 @@ class GuardDriveTest {
 	@Test
 	@DisplayName("herido, el guardia quiere comer aunque tenga un objetivo delante")
 	void lowHealthWithTargetProposesHunger() {
-		Psyche psyche = new Psyche(GuardAgent.buildTemperament());
+		Psyche psyche = new Psyche(GuardAgent.buildTemperament().compile());
 		psyche.set("hunger", 0.3);
 		psyche.set("health", 0.2);
 		psyche.set("low_health", 0.8);
 		psyche.set(GuardAgent.GUARD_HAS_TARGET_INPUT, 1.0);
 		psyche.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
 
-		List<Proposal> proposals = psyche.probe();
+		List<Proposal> proposals = psyche.proposals();
 
 		Proposal hunger = proposal(proposals, Drives.HUNGER);
 		Proposal melee = proposal(proposals, PaperworkDrives.GUARD_MELEE);
@@ -111,14 +111,14 @@ class GuardDriveTest {
 	@Test
 	@DisplayName("a mitad de vida el guardia ya prioriza comer sobre pelear")
 	void halfHealthWithTargetPrefersEating() {
-		Psyche psyche = new Psyche(GuardAgent.buildTemperament());
+		Psyche psyche = new Psyche(GuardAgent.buildTemperament().compile());
 		psyche.set("hunger", 0.5);
 		psyche.set("health", 0.5);
 		psyche.set("low_health", 0.5);
 		psyche.set(GuardAgent.GUARD_HAS_TARGET_INPUT, 1.0);
 		psyche.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
 
-		List<Proposal> proposals = psyche.probe();
+		List<Proposal> proposals = psyche.proposals();
 
 		Proposal hunger = proposal(proposals, Drives.HUNGER);
 		Proposal melee = proposal(proposals, PaperworkDrives.GUARD_MELEE);

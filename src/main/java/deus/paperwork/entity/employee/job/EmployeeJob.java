@@ -1,6 +1,7 @@
 package deus.paperwork.entity.employee.job;
 
 import deus.brainless.agent.Agent;
+import deus.brainless.agent.Snapshot;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.model.EmployeeStats;
@@ -55,11 +56,11 @@ public interface EmployeeJob {
 	/// Job specific sensing, applied BEFORE the brain evaluates the world.
 	///
 	/// This is the hook for the jobs that have to read something the base
-	/// employee does not (a guard looking for monsters, for instance) and feed
-	/// it to the agent. It runs on the server, every tick.
+	/// employee does not (a guard looking for monsters, for instance) and write
+	/// it into the tick snapshot. It runs on the server, every tick.
 	///
 	/// The default does nothing: most jobs only need the base inputs.
-	default void sense(MobEmployee mob, Agent agent) {}
+	default void sense(MobEmployee mob, Snapshot.Builder senses) {}
 
 	/// What the employee does with the world because of its profession. It runs
 	/// on the server, every tick.

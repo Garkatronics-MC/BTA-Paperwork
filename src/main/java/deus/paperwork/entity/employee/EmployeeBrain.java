@@ -3,25 +3,23 @@ package deus.paperwork.entity.employee;
 import deus.brainless.agent.Agent;
 import deus.brainless.agent.AgentMob;
 import deus.brainless.agent.DriveGoals;
-import deus.brainless.agent.Goal;
+import deus.brainless.body.MobBody;
 import deus.brainless.drive.Drive;
 import deus.brainless.drive.Drives;
+import deus.brainless.goap.Goal;
 import deus.brainless.goap.GoapAction;
 import deus.brainless.goap.GoapPlanner;
-import deus.brainless.goap.arbitration.ArbiterConfig;
-import deus.brainless.goap.arbitration.GoapArbiter;
-import deus.brainless.goap.arbitration.HighestPriorityProposalSelector;
 import deus.brainless.limbic.Psyche;
 import deus.brainless.limbic.Temperament;
 import deus.brainless.task.Task;
-import deus.brainless.task.TaskFactory;
-import deus.brainless.task.Tasks;
 import deus.brainless.task.behaviour.Approach;
 import deus.brainless.task.behaviour.Attack;
 import deus.brainless.task.behaviour.Flee;
 import deus.brainless.task.behaviour.Recover;
+import deus.brainless.task.behaviour.Wait;
 import deus.brainless.task.behaviour.Wander;
 import deus.brainless.utils.Timer;
+import deus.paperwork.Paperwork;
 import deus.paperwork.core.ai.PaperworkDrives;
 import deus.paperwork.core.ai.tasks.Consume;
 import deus.paperwork.core.ai.tasks.Goto;
@@ -38,13 +36,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /// The single composition seam of an employee brain.
 ///
 /// Every job — plain, farmer, chef, guard — is the same employee brain plus a
 /// small {@link Extension}: extra temperament layers, planner actions, goal
 /// bindings and task overrides. This class owns the one wiring recipe
-/// ({@code Psyche -> GoapArbiter -> Agent}) so a job never copies it.
+/// ({@code Psyche -> Agent}) so a job never copies it.
 ///
 /// The base temperament is immutable-by-default: extensions always run on a
 /// fresh {@link Temperament#extend() copy}, so a job cannot leak its drives
@@ -58,14 +57,14 @@ public final class EmployeeBrain {
 	public static final String SOCIAL_PARTNER_INPUT = "social_partner";
 
 	private static final Temperament TEMPERAMENT = buildTemperament();
-	private static final GoapPlanner PLANNER = buildPlanner();
+	private static final GoapPlanner PLANNER = new GoapPlanner();
 	private static final DriveGoals GOALS = buildGoals();
 
 	private EmployeeBrain() {}
 
-	/// Builds the brain wired to {@code mob}. {@code traits} are written once
-	/// (they are constants); {@code stats} get their first feed here and must
-	/// be re-sensed by the owner each tick (see MobEmployee.sense).
+	/// Builds the brain wired to {@code mob}. Traits and stats are supplied by
+	/// the owner in every tick snapshot (see MobEmployee.addSenses); the warm
+	/// ones (stations, stats) are captured by the tasks built here.
 	public static Agent compose(
 		AgentMob mob,
 		EmployeeTraits traits,
@@ -76,35 +75,34 @@ public final class EmployeeBrain {
 		Temperament temperament = TEMPERAMENT.extend();
 		extension.temperament().accept(temperament);
 
-		Psyche psyche = new Psyche(temperament);
-		GoapArbiter arbiter = new GoapArbiter(
-			new HighestPriorityProposalSelector(),
-			new ArbiterConfig(0.0, WANDER)
-		);
-
-		GoapPlanner planner = new GoapPlanner(PLANNER.actions());
-		extension.actions().forEach(planner::addAction);
-
+		Psyche psyche = new Psyche(temperament.compile());
 		DriveGoals goals = composeGoals(extension.goals());
-		TaskFactory<GoapAction> tasks = action -> {
-			TaskFactory<GoapAction> override = extension.tasks().get(action.id());
-			return override != null
-				? override.create(action)
-				: employeeTask(action, mob, stations, stats);
-		};
+		List<GoapAction> actions = composeActions(stats, stations, extension);
 
-		Agent agent = new Agent(
+		return new Agent(
 			psyche,
-			arbiter,
-			planner,
+			mob,
+			PLANNER,
 			goals,
-			tasks,
-			mob.controller(),
-			Timer.fromTicks(3)
-		);
-		traits.set(agent);   // constant personality inputs
-		stats.set(agent);    // first feed; living inputs keep coming each tick
-		return agent;
+			Timer.fromTicks(3),
+			world -> actions
+		).fallbackDrive(WANDER);
+	}
+
+	/// The base actions with the extension's task overrides applied by id,
+	/// followed by the extension's extra actions.
+	private static List<GoapAction> composeActions(
+		EmployeeStats stats,
+		EmployeeStations stations,
+		Extension extension
+	) {
+		List<GoapAction> actions = new ArrayList<>();
+		for (GoapAction base : baseActions(stats, stations)) {
+			Function<MobBody, Task> override = extension.tasks().get(base.id());
+			actions.add(override != null ? base.withTask(override) : base);
+		}
+		actions.addAll(extension.actions());
+		return List.copyOf(actions);
 	}
 
 	/// A fresh deep copy of the shared employee temperament. Callers may extend
@@ -122,38 +120,17 @@ public final class EmployeeBrain {
 		return copy;
 	}
 
-	/// Task mapping for the plain employee life. Specialised jobs override the
-	/// actions they own and fall back here for everything else.
-	private static Task employeeTask(GoapAction action, AgentMob mob, EmployeeStations stations, EmployeeStats stats) {
-		return switch (action.id()) {
-			// fight behaviour (Brainless built-ins, all entity-targeted)
-			case "approach" -> new Approach(mob);
-			case "strike"   -> new Attack(mob);
-			case "retreat"  -> new Flee(mob);
-			case "recover"  -> new Recover(mob, 60);
-			case "wander"   -> wanderTask(mob, stations);
-			case "socialize" -> socializeTask(mob);
-
-			// employee life (station-targeted tasks rewritten from the old jobs)
-			case "goto_food" -> Goto.toFood(mob, stations.foodSource(), "food", 2.5);
-			case "eat"       -> new Consume(mob, stations.foodSource());
-			case "goto_rest" -> Goto.fromArea(mob, stations.restPlace(), "rest", 2.0, 0);
-			case "rest"      -> new Stay(mob, "rest", () -> stats.fatigue, 0.2);
-			default          -> Tasks.waitFor(1);
-		};
-	}
-
 	/// The extra behavior a job layers on top of the employee brain.
 	///
 	/// Temperament extensions always receive a fresh copy of the base template.
 	/// Goals are consulted only when the base employee has no goal for the
-	/// drive. Task overrides are keyed by action id and fall back to the base
-	/// employee task when the id is not present.
+	/// drive. Task overrides replace the task of a base action, keeping its
+	/// planner spec; extra actions bring their own planner spec and task.
 	public record Extension(
 		Consumer<Temperament> temperament,
 		List<GoapAction> actions,
 		DriveGoals goals,
-		Map<String, TaskFactory<GoapAction>> tasks
+		Map<String, Function<MobBody, Task>> tasks
 	) {
 
 		public Extension {
@@ -176,7 +153,7 @@ public final class EmployeeBrain {
 			private Consumer<Temperament> temperament = t -> {};
 			private final List<GoapAction> actions = new ArrayList<>();
 			private DriveGoals goals;
-			private final Map<String, TaskFactory<GoapAction>> tasks = new LinkedHashMap<>();
+			private final Map<String, Function<MobBody, Task>> tasks = new LinkedHashMap<>();
 
 			private Builder() {}
 
@@ -199,9 +176,8 @@ public final class EmployeeBrain {
 				return this;
 			}
 
-			/// Overrides the task for one action id; every other id falls back
-			/// to the base employee task.
-			public Builder task(String actionId, TaskFactory<GoapAction> task) {
+			/// Replaces the task of a base action by id, keeping its planner spec.
+			public Builder task(String actionId, Function<MobBody, Task> task) {
 				tasks.put(actionId, task);
 				return this;
 			}
@@ -225,7 +201,7 @@ public final class EmployeeBrain {
 		if (mob instanceof MobEmployee employee) {
 			return new WanderArea(mob, stations.workPlace(), () -> employee.job().hasWorkToDo(employee));
 		}
-		return new Wander(mob);
+		return new Wander(mob, Paperwork.LOGGER);
 	}
 
 	/// Socialising needs the employee stats (both bars), so only real
@@ -234,7 +210,7 @@ public final class EmployeeBrain {
 		if (mob instanceof MobEmployee employee) {
 			return new Socialize(employee);
 		}
-		return Tasks.waitFor(1);
+		return Wait.ofTicks(1);
 	}
 
 	static Temperament buildTemperament() {
@@ -347,57 +323,68 @@ public final class EmployeeBrain {
 		return t;
 	}
 
-	private static GoapPlanner buildPlanner() {
-		return new GoapPlanner()
-			.addAction(new GoapAction("approach",
+	/// Base actions with the plain employee tasks. Built fresh per compose so
+	/// each task acts on that mob and its stations.
+	private static List<GoapAction> baseActions(EmployeeStats stats, EmployeeStations stations) {
+		return List.of(
+			new GoapAction("approach",
 				s -> s.get("targetDist") > 0.05f,
 				s -> s.set("targetDist", Math.max(0f, s.get("targetDist") - 0.4f)),
-				s -> 1.0))
-			.addAction(new GoapAction("strike",
+				s -> 1.0,
+				body -> new Approach(body, Paperwork.LOGGER)),
+			new GoapAction("strike",
 				s -> s.get("targetDist") <= 0.05f && s.get("attacked") < 1f,
 				s -> s.set("attacked", 1f),
-				s -> 2.0))
-			.addAction(new GoapAction("retreat",
+				s -> 2.0,
+				body -> new Attack(body, Paperwork.LOGGER)),
+			new GoapAction("retreat",
 				s -> s.get("fled") < 1f,
 				s -> s.set("fled", 1f),
-				s -> 1.0))
-			.addAction(new GoapAction("recover",
+				s -> 1.0,
+				body -> new Flee(body, Paperwork.LOGGER)),
+			new GoapAction("recover",
 				s -> s.get("fled") >= 1f && s.get("safe") < 1f,
 				s -> s.set("safe", 1f),
-				s -> 3.0))
-			.addAction(new GoapAction("wander",
+				s -> 3.0,
+				body -> new Recover(body, 60, Paperwork.LOGGER)),
+			new GoapAction("wander",
 				s -> s.get("wandered") < 1f,
 				s -> s.set("wandered", 1f),
-				s -> 1.0))
+				s -> 1.0,
+				body -> wanderTask((AgentMob) body, stations)),
 			// socialise: walk to a nearby employee and stay with them until the
 			// loneliness bar is low (the task also fills the partner's bar).
-			.addAction(new GoapAction("socialize",
+			new GoapAction("socialize",
 				s -> s.get("socialized") < 1f,
 				s -> s.set("socialized", 1f),
-				s -> 1.0))
-
+				s -> 1.0,
+				body -> socializeTask((AgentMob) body)),
 			// eat: walk to the food station, then bite from a chest there.
 			// The plan-fiction flags (atFood/ate) order the steps; the tasks
 			// re-check the real world themselves, so sloppy fiction is safe.
-			.addAction(new GoapAction("goto_food",
+			new GoapAction("goto_food",
 				s -> s.get("ate") < 1f && s.get("atFood") < 1f,
 				s -> s.set("atFood", 1f),
-				s -> 1.0))
-			.addAction(new GoapAction("eat",
+				s -> 1.0,
+				body -> Goto.toFood((AgentMob) body, stations.foodSource(), "food", 2.5)),
+			new GoapAction("eat",
 				s -> s.get("atFood") >= 1f && s.get("ate") < 1f,
 				s -> s.set("ate", 1f),
-				s -> 1.0))
-
+				s -> 1.0,
+				body -> new Consume((AgentMob) body, stations.foodSource())),
 			// rest: walk to the rest station, then stay put until the fatigue
 			// drains away (the mob feeds stats.rest() while near the bed).
-			.addAction(new GoapAction("goto_rest",
+			new GoapAction("goto_rest",
 				s -> s.get("rested") < 1f && s.get("atRest") < 1f,
 				s -> s.set("atRest", 1f),
-				s -> 1.0))
-			.addAction(new GoapAction("rest",
+				s -> 1.0,
+				body -> Goto.fromArea((AgentMob) body, stations.restPlace(), "rest", 2.0, 0)),
+			new GoapAction("rest",
 				s -> s.get("atRest") >= 1f && s.get("rested") < 1f,
 				s -> s.set("rested", 1f),
-				s -> 2.0));
+				s -> 2.0,
+				body -> new Stay((AgentMob) body, "rest", () -> stats.fatigue, 0.2))
+		);
 	}
 
 	private static DriveGoals buildGoals() {

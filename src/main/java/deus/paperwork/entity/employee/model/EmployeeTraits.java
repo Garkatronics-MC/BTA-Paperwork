@@ -1,6 +1,6 @@
 package deus.paperwork.entity.employee.model;
 
-import deus.brainless.agent.Agent;
+import deus.brainless.agent.Snapshot;
 import deus.brainless.limbic.InputBuilder;
 
 import java.util.Random;
@@ -14,15 +14,15 @@ import java.util.Random;
  * <ul>
  *   <li>{@link #declare(InputBuilder)} — registers the trait inputs on the
  *       {@code Temperament} template (once, at template build time).</li>
- *   <li>{@link #set(Agent)} — writes the instance's constant values onto a
- *       live agent (once, right after the agent is built).</li>
+ *   <li>{@link #addTo(Snapshot.Builder)} — writes the instance's constant
+ *       values into each tick's snapshot.</li>
  * </ul>
  *
  * <pre>{@code
  * // template (static):
  * traitsTemplate().declare(ib -> ...);
  * // per entity (constant):
- * traits.set(agent);
+ * traits.addTo(senses);
  * }</pre>
  */
 public record EmployeeTraits(double social, double brave, double hardworking, double lazy) {
@@ -61,12 +61,12 @@ public record EmployeeTraits(double social, double brave, double hardworking, do
 			.declare("trait_lazy", 0.5);
 	}
 
-	/** Writes this employee's constant trait values onto a live agent, never changing again. */
-	public void set(Agent agent) {
-		agent.sense("trait_social", social);
-		agent.sense("trait_brave", brave);
-		agent.sense("trait_hardworking", hardworking);
-		agent.sense("trait_lazy", lazy);
+	/** Writes this employee's constant trait values into the tick snapshot; they never change. */
+	public void addTo(Snapshot.Builder senses) {
+		senses.set("trait_social", social);
+		senses.set("trait_brave", brave);
+		senses.set("trait_hardworking", hardworking);
+		senses.set("trait_lazy", lazy);
 	}
 
 	private static double clamp(double value) {
