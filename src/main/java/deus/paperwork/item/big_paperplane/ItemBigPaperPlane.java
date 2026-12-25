@@ -1,6 +1,7 @@
 package deus.paperwork.item.big_paperplane;
 
 import deus.paperwork.entity.big_paperplane.EntityBigPaperPlane;
+import deus.paperwork.entity.paperplane.EntityPaperPlane;
 import deus.paperwork.item.base.ItemColored;
 import deus.utils.annotations.RegisterItemModel;
 import net.minecraft.core.entity.player.Player;
@@ -27,14 +28,17 @@ public class ItemBigPaperPlane extends ItemColored {
 			EntityBigPaperPlane paperPlane = new EntityBigPaperPlane(world);
 			world.playSoundAtEntity(null, player, MOD_ID + ":material.paper.soft", 1.0F, 1.0f);
 
+			boolean running = player.isSprinting();
 			DyeColor newColor = ItemPaintBrush.getColor(selfStack);
 			paperPlane.setColor(newColor);
+			paperPlane.setRunningThrow(running);
 			paperPlane.spawnInit();
 
 			// Throw it
 			float yaw = player.yRot * 0.017453292F;
 			float pitch = player.xRot * 0.017453292F;
-			float speed = 1.05F;
+			float speed = 1.15F;
+			if (running) speed *= EntityPaperPlane.runningLaunchBonus();
 
 			paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
 

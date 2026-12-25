@@ -4,6 +4,7 @@ import deus.paperwork.registry.PaperworkItems;
 import net.minecraft.core.block.Blocks;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
+import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.util.helper.MathHelper;
 import net.minecraft.core.world.World;
@@ -90,10 +91,10 @@ public abstract class EntityFood extends TexturedEntity {
 		return bb;
 	}
 
-	/// Donuts collide with each other, and only with each other.
+	/// Donuts collide with each other and with the player.
 	@Override
 	public boolean collidesWith(Entity other) {
-		return other instanceof EntityFood;
+		return other instanceof EntityFood || other instanceof Player;
 	}
 
 	@Override

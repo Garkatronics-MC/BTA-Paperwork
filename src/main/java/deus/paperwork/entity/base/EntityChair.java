@@ -115,10 +115,10 @@ public class EntityChair extends Entity {
 		return bb;
 	}
 
-	/// Chairs collide with each other, and only with each other.
+	/// Chairs collide with each other and with the player.
 	@Override
 	public boolean collidesWith(Entity other) {
-		return other instanceof EntityChair;
+		return other instanceof EntityChair || other instanceof Player;
 	}
 
 	@Override

@@ -28,14 +28,17 @@ public class ItemPaperPlane extends ItemColored {
 			EntityPaperPlane paperPlane = new EntityPaperPlane(world);
 			world.playSoundAtEntity(null, player, MOD_ID + ":material.paper.soft", 1.0F, 1.0f);
 
+			boolean running = player.isSprinting();
 			DyeColor newColor = ItemPaintBrush.getColor(selfStack);
 			paperPlane.setColor(newColor);
+			paperPlane.setRunningThrow(running);
 			paperPlane.spawnInit();
 
 			// Throw it
 			float yaw = player.yRot * 0.017453292F;
 			float pitch = player.xRot * 0.017453292F;
-			float speed = 0.8F;
+			float speed = 0.9F;
+			if (running) speed *= EntityPaperPlane.runningLaunchBonus();
 
 			paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
 

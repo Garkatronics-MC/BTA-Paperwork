@@ -57,13 +57,31 @@ public class EntityPaperPlane extends Entity {
 	private final int maxTimeUnderRain = 200;
 	private int currentTimeUnderRain = 0;
 	public WetState wetState = WetState.DRY;
-	private final double DEFAULT_GRAVITY = 0.02F;
-	private final double WET_GRAVITY = 0.05F;
+	private final double DEFAULT_GRAVITY = 0.015F;
+	private final double WET_GRAVITY = 0.04F;
+	private static final double RUNNING_GRAVITY_FACTOR = 0.7;
+	private static final double RUNNING_LAUNCH_BONUS = 1.15;
 	private double currentGravity = DEFAULT_GRAVITY;
+	private boolean runningThrow = false;
 
 	public EntityPaperPlane(World world) {
 		super(world);
 		this.setSize(0.5F, 0.5F);
+	}
+
+	/// Marks this plane as thrown while its owner was sprinting: it keeps a
+	/// little more lift and lasts longer in the air.
+	public void setRunningThrow(boolean runningThrow) {
+		this.runningThrow = runningThrow;
+	}
+
+	public boolean isRunningThrow() {
+		return runningThrow;
+	}
+
+	/// Horizontal launch multiplier for a throw made while sprinting.
+	public static float runningLaunchBonus() {
+		return (float) RUNNING_LAUNCH_BONUS;
 	}
 
 	@Override
@@ -130,7 +148,7 @@ public class EntityPaperPlane extends Entity {
 			this.yd *= 0.5;
 			this.zd *= 0.5;
 		} else {
-			float friction = 0.99F;
+			float friction = 0.995F;
 			if (this.onGround) {
 				friction = 0.5460001F;
 				int blockId = this.world.getBlockId(MathHelper.floor(this.x), MathHelper.floor(this.bb.minY) - 1, MathHelper.floor(this.z));
@@ -140,7 +158,8 @@ public class EntityPaperPlane extends Entity {
 			}
 
 
-			this.yd -= currentGravity;
+			double gravity = runningThrow ? currentGravity * RUNNING_GRAVITY_FACTOR : currentGravity;
+			this.yd -= gravity;
 
 			this.move(this.xd, this.yd, this.zd);
 
@@ -193,6 +212,7 @@ public class EntityPaperPlane extends Entity {
 		this.wetState = WetState.get(currentTimeUnderRain);
 		this.entityData.set(DATA_WET_STATE, wetState.atUnderRainTime);
 		this.currentGravity = (wetState == WetState.DRY) ? DEFAULT_GRAVITY : WET_GRAVITY;
+		this.runningThrow = compoundTag.getBoolean("RunningThrow");
 		this.entityData.set(DATA_PITCH, (byte) 0);
 		if (compoundTag.containsKey("Color")) {
 			setColor(DyeColor.colorFromItemMeta(compoundTag.getInteger("Color")));
@@ -204,6 +224,7 @@ public class EntityPaperPlane extends Entity {
 	@Override
 	public void addAdditionalSaveData(@NotNull CompoundTag compoundTag) {
 		compoundTag.putInt("CurrentTimeUnderRain", this.currentTimeUnderRain);
+		compoundTag.putBoolean("RunningThrow", this.runningThrow);
 		DyeColor color = getColor();
 		if (color != null) {
 			compoundTag.putInt("Color", color.itemMeta);
