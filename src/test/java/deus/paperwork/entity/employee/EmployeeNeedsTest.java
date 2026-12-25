@@ -26,52 +26,52 @@ class EmployeeNeedsTest {
 	@Test
 	@DisplayName("sin comida disponible no se propone el drive de hambre")
 	void noFoodDoesNotProposeHunger() {
-		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
+		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament().compile());
 		psyche.set("hunger", 1.0);
 		psyche.set("food_available", 0.0);
 
-		assertFalse(hasDrive(psyche.probe(), Drives.HUNGER), "hungry but nowhere to eat");
+		assertFalse(hasDrive(psyche.proposals(), Drives.HUNGER), "hungry but nowhere to eat");
 	}
 
 	@Test
 	@DisplayName("con comida disponible el hambre sí propone comer")
 	void foodProposesHunger() {
-		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
+		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament().compile());
 		psyche.set("hunger", 1.0);
 		psyche.set("food_available", 1.0);
 
-		assertTrue(hasDrive(psyche.probe(), Drives.HUNGER), "hungry with food available");
+		assertTrue(hasDrive(psyche.proposals(), Drives.HUNGER), "hungry with food available");
 	}
 
 	@Test
 	@DisplayName("la pereza sola no propone descansar si no hay fatiga")
 	void lazinessAloneDoesNotProposeRest() {
-		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
+		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament().compile());
 		psyche.set("fatigue", 0.001);
 		psyche.set("trait_lazy", 1.0);
 		psyche.set("rest_available", 1.0);
 
-		assertFalse(hasDrive(psyche.probe(), Drives.FATIGUE), "lazy but not tired");
+		assertFalse(hasDrive(psyche.proposals(), Drives.FATIGUE), "lazy but not tired");
 	}
 
 	@Test
 	@DisplayName("con fatiga real se propone descansar")
 	void fatigueProposesRest() {
-		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
+		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament().compile());
 		psyche.set("fatigue", 1.0);
 		psyche.set("rest_available", 1.0);
 
-		assertTrue(hasDrive(psyche.probe(), Drives.FATIGUE), "tired with a rest place");
+		assertTrue(hasDrive(psyche.proposals(), Drives.FATIGUE), "tired with a rest place");
 	}
 
 	@Test
 	@DisplayName("sin zona de descanso no se propone descansar")
 	void noRestPlaceDoesNotProposeRest() {
-		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament());
+		Psyche psyche = new Psyche(MobEmployeeAgent.buildTemperament().compile());
 		psyche.set("fatigue", 1.0);
 		psyche.set("rest_available", 0.0);
 
-		assertFalse(hasDrive(psyche.probe(), Drives.FATIGUE), "tired but nowhere to rest");
+		assertFalse(hasDrive(psyche.proposals(), Drives.FATIGUE), "tired but nowhere to rest");
 	}
 
 	private static boolean hasDrive(List<Proposal> proposals, Drive drive) {

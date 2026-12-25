@@ -1,11 +1,11 @@
 package deus.paperwork.entity.employee.model;
 
-import deus.brainless.agent.Agent;
+import deus.brainless.agent.Snapshot;
 import deus.brainless.limbic.InputBuilder;
 
 /**
  * Volatile well-being measurements of an employee. Mutable — they drift every
- * tick and are fed to the agent by the owner each update, unlike
+ * tick and are written into the agent's tick snapshot by the owner, unlike
  * {@link EmployeeTraits} which are constant.
  *
  * The values are kept in the classic [0, 1] range:
@@ -78,15 +78,15 @@ public final class EmployeeStats {
 		this.danger = clamp(danger);
 	}
 
-	/** Writes this employee's living stats onto the agent, once per tick. */
-	public void set(Agent agent) {
-		agent.sense("low_health", lowHealth());
-		agent.sense("loneliness", loneliness);
-		agent.sense("health", health);
-		agent.sense("danger", danger);
-		agent.sense("fatigue", fatigue);
-		agent.sense("hunger", hunger);
-		agent.sense("work", work);
+	/** Writes this employee's living stats into the tick snapshot, once per tick. */
+	public void addTo(Snapshot.Builder senses) {
+		senses.set("low_health", lowHealth());
+		senses.set("loneliness", loneliness);
+		senses.set("health", health);
+		senses.set("danger", danger);
+		senses.set("fatigue", fatigue);
+		senses.set("hunger", hunger);
+		senses.set("work", work);
 	}
 
 	/** Registers the stat inputs on a Temperament template (defaults until the mob senses them). */

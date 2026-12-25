@@ -1,8 +1,8 @@
 package deus.paperwork.entity.employee.chef;
 
 import deus.brainless.agent.Agent;
-import deus.brainless.agent.Goal;
 import deus.brainless.drive.Drives;
+import deus.brainless.goap.Goal;
 import deus.brainless.goap.GoapAction;
 import deus.brainless.limbic.Temperament;
 import deus.paperwork.Paperwork;
@@ -53,18 +53,18 @@ public final class ChefAgent {
 			.action(new GoapAction("goto_kitchen",
 				s -> s.get("cooked") < 1f && s.get("atKitchen") < 1f,
 				s -> s.set("atKitchen", 1f),
-				s -> 1.0))
+				s -> 1.0,
+				body -> Goto.fromArea(mob, stations.workPlace(), "kitchen", 2.5, 0)))
 			.action(new GoapAction("kitchen",
 				s -> s.get("atKitchen") >= 1f && s.get("cooked") < 1f,
 				s -> s.set("cooked", 1f),
-				s -> 2.0))
+				s -> 2.0,
+				body -> new CookTask(mob)))
 			// The base goals win when they know the drive; the chef only binds
 			// the work drive the employee brain has no goal for.
 			.goals((drive, world) -> drive == PaperworkDrives.WORK
 				? Optional.of(Goal.of(s -> s.get("cooked") >= 1f, world))
 				: Optional.empty())
-			.task("goto_kitchen", action -> Goto.fromArea(mob, stations.workPlace(), "kitchen", 2.5, 0))
-			.task("kitchen", action -> new CookTask(mob))
 			.build();
 	}
 

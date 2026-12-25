@@ -2,11 +2,11 @@ package deus.paperwork.core.mixin;
 
 import de.bsommerfeld.pathetic.api.pathing.configuration.PathfinderConfiguration;
 import de.bsommerfeld.pathetic.api.provider.NavigationPointProvider;
+import deus.brainless.body.MobBody;
 import deus.brainless.pathfinding.MobNavigator;
 import deus.paperwork.core.ai.pathfinding.EmployeePathfinding;
 import deus.paperwork.core.ai.pathfinding.LineOfSight;
 import deus.paperwork.entity.employee.MobEmployee;
-import net.minecraft.core.entity.Mob;
 import net.minecraft.core.world.pos.TilePos;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Final;
@@ -28,7 +28,7 @@ public abstract class MobNavigatorMixin {
 
 	@Shadow
 	@Final
-	private Mob mob;
+	private MobBody mob;
 
 	@Shadow
 	protected NavigationPointProvider provider;

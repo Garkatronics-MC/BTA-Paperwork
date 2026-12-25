@@ -1,7 +1,7 @@
 package deus.paperwork.entity.employee.guard;
 
 import deus.brainless.agent.Agent;
-import deus.brainless.goap.GoapAction;
+import deus.brainless.agent.Snapshot;
 import deus.paperwork.core.util.PoscArea;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
@@ -75,8 +75,8 @@ public final class GuardJob implements EmployeeJob {
 	///   <li>Alimenta al agente con el modo y la distancia preferida.</li>
 	/// </ul>
 	@Override
-	public void sense(MobEmployee mob, deus.brainless.agent.Agent agent) {
-		if (mob == null || agent == null) {
+	public void sense(MobEmployee mob, Snapshot.Builder senses) {
+		if (mob == null || senses == null) {
 			return;
 		}
 
@@ -122,7 +122,7 @@ public final class GuardJob implements EmployeeJob {
 		}
 
 		boolean hasTarget = target != null;
-		agent.sense(GuardAgent.GUARD_HAS_TARGET_INPUT, hasTarget ? 1.0 : 0.0);
+		senses.set(GuardAgent.GUARD_HAS_TARGET_INPUT, hasTarget ? 1.0 : 0.0);
 
 		if (target != null) {
 			boolean hasBow = weapon == GuardWeapon.BOW;
@@ -130,12 +130,12 @@ public final class GuardJob implements EmployeeJob {
 			// flechas ni siquiera llega a ser objetivo (GuardTargeting lo
 			// filtra), así que todo creeper perseguido cae en modo distancia.
 			boolean ranged = hasBow && hasArrows;
-			agent.sense(GuardAgent.GUARD_MODE_INPUT, ranged ? 1.0 : 0.0);
-			agent.sense(GuardAgent.GUARD_DIST_INPUT,
+			senses.set(GuardAgent.GUARD_MODE_INPUT, ranged ? 1.0 : 0.0);
+			senses.set(GuardAgent.GUARD_DIST_INPUT,
 				GuardTargeting.preferredDistance(mob, target, weapon));
 		} else {
-			agent.sense(GuardAgent.GUARD_MODE_INPUT, 0.0);
-			agent.sense(GuardAgent.GUARD_DIST_INPUT, GuardTargeting.NORMAL_KEEP_DISTANCE);
+			senses.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
+			senses.set(GuardAgent.GUARD_DIST_INPUT, GuardTargeting.NORMAL_KEEP_DISTANCE);
 		}
 	}
 
