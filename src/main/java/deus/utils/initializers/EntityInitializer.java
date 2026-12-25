@@ -1,6 +1,5 @@
 package deus.utils.initializers;
 
-import deus.paperwork.Paperwork;
 import deus.utils.annotations.RegisterEntity;
 import net.minecraft.core.block.entity.TileEntity;
 import net.minecraft.core.block.entity.TileEntityDispatcher;
@@ -8,11 +7,16 @@ import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.EntityDispatcher;
 import net.minecraft.core.entity.factories.EntityFactory;
 import net.minecraft.core.util.collection.NamespaceID;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.reflections.Reflections;
 
-import static deus.paperwork.Paperwork.MOD_ID;
-
 public class EntityInitializer {
+	// The namespace is kept as a literal so the initializer can run in unit tests
+	// without loading the mod bootstrap (HalpLibe).
+	private static final String MOD_ID = "paperwork";
+	private static final Logger LOGGER = LogManager.getLogger("paperwork");
+
 	public static void initialize(String prefix) {
 		Reflections reflections = new Reflections(prefix);
 		for (Class<?> clazz : reflections.getTypesAnnotatedWith(RegisterEntity.class)) {
@@ -23,7 +27,7 @@ public class EntityInitializer {
 				} else if (Entity.class.isAssignableFrom(clazz)) {
 					registerEntity((Class<? extends Entity>) clazz, annotation);
 				}
-				Paperwork.LOGGER.info("@Registered entity -> {}", annotation.name());
+				LOGGER.info("@Registered entity -> {}", annotation.name());
 			}
 		}
 	}
@@ -40,7 +44,8 @@ public class EntityInitializer {
 		EntityDispatcher.getInstance().addMapping(
 			entityClass,
 			NamespaceID.fromPool(MOD_ID, annotation.id()),
-			factory
+			factory,
+			"entity." + MOD_ID + "." + annotation.id() + ".name"
 		);
 	}
 }

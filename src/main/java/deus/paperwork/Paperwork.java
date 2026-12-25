@@ -6,8 +6,6 @@ import deus.paperwork.registry.PaperworkItems;
 import deus.paperwork.core.util.PaperworkConfig;
 import deus.utils.initializers.EntityInitializer;
 import net.fabricmc.api.ModInitializer;
-import net.minecraft.client.render.texture.stitcher.IconCoordinate;
-import net.minecraft.client.render.texture.stitcher.TextureRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import turniplabs.halplibe.HalpLibe;
@@ -40,20 +38,8 @@ public class Paperwork implements ModInitializer, GameStartEntrypoint {
 
 	@Override
 	public void beforeGameStart() {
-		IconCoordinate ALERT = TextureRegistry.getTexture("paperwork:gui/sprites/alert");
-
-
-		System.out.println(ALERT);
-		// SoundTypes.loadSoundsJson(MOD_ID);
-		// LOGGER.info("{} Sounds Initialized.", MOD_ID);
-//
-//		try {
-//		} catch (Exception var2) {
-//			LOGGER.warn("PainScale: Failed to fully initialize assets, some issue may occur!", var2);
-//		}
-
-		// Paperwork.LOGGER.info("AAAAAAA {}", DragonFly.loadEntityAnimations(MOD_ID,"pigeon").isLoop());
-		//SoundHelper.addSound(MOD_ID, "material/paper/paper.wav" );
+		// Nothing client-side belongs here: this hook also runs on dedicated
+		// servers. Client textures are registered by the client entrypoints.
 	}
 
 	@Override
