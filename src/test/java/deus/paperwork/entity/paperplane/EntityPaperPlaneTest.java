@@ -96,12 +96,58 @@ class EntityPaperPlaneTest {
 		plane.updatePitch();
 		assertTrue(plane.getPitchDegrees() < 0, "falling tilts the nose down: " + plane.getPitchDegrees());
 
-		plane.xd = 0.01;
+		plane.xd = 0.4;
 		plane.yd = 5.0;
 		plane.updatePitch();
 		assertTrue(plane.getPitchDegrees() <= 20, "the tilt stays slight: " + plane.getPitchDegrees());
 		plane.yd = -5.0;
 		plane.updatePitch();
 		assertTrue(plane.getPitchDegrees() >= -20, "the tilt stays slight: " + plane.getPitchDegrees());
+	}
+
+	@Test
+	void aStraightUpThrowPointsVerticalAndFallsNoseDown() {
+		TestWorld world = new TestWorld();
+		EntityPaperPlane plane = new EntityPaperPlane(world);
+		plane.setThrowAim(-90.0F);
+
+		plane.xd = 0.0;
+		plane.zd = 0.0;
+		plane.yd = 0.4;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() >= 70, "vertical climb points the nose up: " + plane.getPitchDegrees());
+
+		plane.yd = -0.4;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() <= -70, "vertical fall points the nose down: " + plane.getPitchDegrees());
+	}
+
+	@Test
+	void steepUpAndDownThrowsFollowTheTrajectory() {
+		TestWorld world = new TestWorld();
+		EntityPaperPlane plane = new EntityPaperPlane(world);
+		plane.setThrowAim(75.0F);
+
+		plane.xd = 0.2;
+		plane.zd = 0.0;
+		plane.yd = -0.5;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() <= -45, "steep downward throw points steeply down: " + plane.getPitchDegrees());
+
+		plane.yd = 0.5;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() >= 45, "steep upward throw points steeply up: " + plane.getPitchDegrees());
+	}
+
+	@Test
+	void aNormalThrowLosingHorizontalSpeedFallsNoseDown() {
+		TestWorld world = new TestWorld();
+		EntityPaperPlane plane = new EntityPaperPlane(world);
+
+		plane.xd = 0.0;
+		plane.zd = 0.0;
+		plane.yd = -0.3;
+		plane.updatePitch();
+		assertTrue(plane.getPitchDegrees() <= -70, "no horizontal speed leaves it pointing down: " + plane.getPitchDegrees());
 	}
 }

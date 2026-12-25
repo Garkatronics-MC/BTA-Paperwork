@@ -32,6 +32,7 @@ public class ItemBigPaperPlane extends ItemColored {
 			DyeColor newColor = ItemPaintBrush.getColor(selfStack);
 			paperPlane.setColor(newColor);
 			paperPlane.setRunningThrow(running);
+			paperPlane.setThrowAim(player.xRot);
 			paperPlane.spawnInit();
 
 			// Throw it

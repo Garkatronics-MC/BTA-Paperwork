@@ -54,6 +54,10 @@ public class EntityPaperPlane extends Entity {
 	/// The synced flight pitch in whole degrees (slight up/down tilt).
 	private static final int DATA_PITCH = 3;
 	private static final float MAX_PITCH_DEGREES = 20.0F;
+	/// Steep throws (looking strongly up or down) may pitch all the way to vertical.
+	private static final float MAX_STEEP_PITCH_DEGREES = 90.0F;
+	private static final float STEEP_AIM_START_DEGREES = 30.0F;
+	private static final float STEEP_AIM_FULL_DEGREES = 60.0F;
 	private final int maxTimeUnderRain = 200;
 	private int currentTimeUnderRain = 0;
 	public WetState wetState = WetState.DRY;
@@ -63,6 +67,9 @@ public class EntityPaperPlane extends Entity {
 	private static final double RUNNING_LAUNCH_BONUS = 1.15;
 	private double currentGravity = DEFAULT_GRAVITY;
 	private boolean runningThrow = false;
+	/// 0 for a forward throw (keeps the slight ±20° tilt), 1 for a steep/vertical
+	/// throw whose nose follows the trajectory all the way up/down.
+	private float steepAim = 0.0F;
 
 	public EntityPaperPlane(World world) {
 		super(world);
@@ -77,6 +84,16 @@ public class EntityPaperPlane extends Entity {
 
 	public boolean isRunningThrow() {
 		return runningThrow;
+	}
+
+	/// Records how vertically the player was aiming when throwing (player xRot:
+	/// negative is up, positive is down). Forward aims keep the slight tilt;
+	/// steep up/down aims let the plane point along its flight path.
+	public void setThrowAim(float playerPitchDegrees) {
+		float t = (Math.abs(playerPitchDegrees) - STEEP_AIM_START_DEGREES)
+			/ (STEEP_AIM_FULL_DEGREES - STEEP_AIM_START_DEGREES);
+		t = Math.max(0.0F, Math.min(1.0F, t));
+		this.steepAim = t * t * (3.0F - 2.0F * t);
 	}
 
 	/// Horizontal launch multiplier for a throw made while sprinting.
@@ -181,12 +198,19 @@ public class EntityPaperPlane extends Entity {
 		}
 	}
 
-	/// Tilts the plane a little toward where it is going: nose up while it
-	/// climbs, nose down while it falls, clamped to a slight angle.
+	/// Tilts the plane toward where it is going: nose up while it climbs, nose
+	/// down while it falls. Forward throws are clamped to a slight angle; steep
+	/// throws, and any flight with no horizontal speed, may point fully vertical
+	/// (so a plane falling straight down points nose-down).
 	void updatePitch() {
 		double horizontal = Math.sqrt(this.xd * this.xd + this.zd * this.zd);
 		double degrees = Math.toDegrees(Math.atan2(this.yd, Math.max(horizontal, 0.05)));
-		degrees = Math.max(-MAX_PITCH_DEGREES, Math.min(MAX_PITCH_DEGREES, degrees));
+		double maxPitch = MAX_PITCH_DEGREES
+			+ (MAX_STEEP_PITCH_DEGREES - MAX_PITCH_DEGREES) * this.steepAim;
+		if (horizontal < 0.05) {
+			maxPitch = MAX_STEEP_PITCH_DEGREES;
+		}
+		degrees = Math.max(-maxPitch, Math.min(maxPitch, degrees));
 		this.entityData.set(DATA_PITCH, (byte) Math.round(degrees));
 	}
 
@@ -213,6 +237,7 @@ public class EntityPaperPlane extends Entity {
 		this.entityData.set(DATA_WET_STATE, wetState.atUnderRainTime);
 		this.currentGravity = (wetState == WetState.DRY) ? DEFAULT_GRAVITY : WET_GRAVITY;
 		this.runningThrow = compoundTag.getBoolean("RunningThrow");
+		this.steepAim = compoundTag.containsKey("SteepAim") ? compoundTag.getFloat("SteepAim") : 0.0F;
 		this.entityData.set(DATA_PITCH, (byte) 0);
 		if (compoundTag.containsKey("Color")) {
 			setColor(DyeColor.colorFromItemMeta(compoundTag.getInteger("Color")));
@@ -225,6 +250,7 @@ public class EntityPaperPlane extends Entity {
 	public void addAdditionalSaveData(@NotNull CompoundTag compoundTag) {
 		compoundTag.putInt("CurrentTimeUnderRain", this.currentTimeUnderRain);
 		compoundTag.putBoolean("RunningThrow", this.runningThrow);
+		compoundTag.putFloat("SteepAim", this.steepAim);
 		DyeColor color = getColor();
 		if (color != null) {
 			compoundTag.putInt("Color", color.itemMeta);
