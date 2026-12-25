@@ -2,7 +2,7 @@ package deus.paperwork.entity.cardboard_box;
 
 import com.mojang.nbt.tags.CompoundTag;
 import com.mojang.nbt.tags.ListTag;
-import deus.paperwork.Paperwork;
+
 import deus.paperwork.entity.motion.CarriedEntity;
 import deus.paperwork.core.api.IItemWeight;
 import deus.paperwork.registry.PaperworkItems;
@@ -11,6 +11,7 @@ import deus.utils.annotations.RegisterEntityRenderer;
 import net.minecraft.core.block.Blocks;
 import net.minecraft.core.block.entity.TileEntity;
 import net.minecraft.core.block.entity.TileEntityDispatcher;
+import deus.paperwork.entity.base.SavedEntityNbt;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.EntityDispatcher;
 import net.minecraft.core.entity.EntityItem;
@@ -26,7 +27,10 @@ import net.minecraft.core.util.helper.DyeColor;
 import net.minecraft.core.util.helper.MathHelper;
 import net.minecraft.core.util.phys.AABB;
 import net.minecraft.core.world.World;
+import net.minecraft.core.world.pos.TilePos;
 import org.jetbrains.annotations.NotNull;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.Nullable;
 import org.joml.primitives.AABBdc;
 
@@ -39,6 +43,8 @@ import static deus.paperwork.Paperwork.MOD_ID;
 @RegisterEntity(id = "cardboard_box", name = "cardboard_box")
 public class EntityCardboardBox extends Entity implements Container {
 
+	private static final Logger LOGGER = LogManager.getLogger("paperwork");
+
 	private final double DEFAULT_GRAVITY = 0.1F;
 
 	private ItemStack[] chestContents = new ItemStack[36];
@@ -50,6 +56,10 @@ public class EntityCardboardBox extends Entity implements Container {
 	private int savedBlockMeta = 0;
 	private CompoundTag entityCompoundTag = null;
 	private NamespaceID savedEntityNamespaceId = null;
+	/// The class name of the captured entity or tile entity: used to recreate
+	/// it even when it is not registered under a stable namespace id.
+	private String savedEntityClass = null;
+	private String savedTileEntityClass = null;
 
 	public EntityCardboardBox(@Nullable World world) {
 		super(Objects.requireNonNull(world));
@@ -69,7 +79,7 @@ public class EntityCardboardBox extends Entity implements Container {
 	}
 
 	public boolean isLocked() {
-		return savedEntityNamespaceId != null || savedBlockId != 0;
+		return slotsLocked || savedEntityNamespaceId != null || savedEntityClass != null || savedBlockId != 0;
 	}
 
 	public DyeColor getColor() {
@@ -89,6 +99,9 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	public void setSavedBlockId(int savedBlockId) {
 		this.savedBlockId = savedBlockId;
+		if (savedBlockId != 0) {
+			this.slotsLocked = true;
+		}
 	}
 
 	public void setSavedBlockMeta(int savedBlockMeta) {
@@ -107,6 +120,8 @@ public class EntityCardboardBox extends Entity implements Container {
 		this.entityCompoundTag = new CompoundTag();
 		tileEntity.writeToNBT(entityCompoundTag);
 		savedEntityNamespaceId = TileEntityDispatcher.getIDFromClass(tileEntity.getClass());
+		this.savedTileEntityClass = tileEntity.getClass().getName();
+		this.slotsLocked = true;
 	}
 
 
@@ -142,41 +157,47 @@ public class EntityCardboardBox extends Entity implements Container {
 
 	@Override
 	public void readAdditionalSaveData(@NotNull CompoundTag compoundTag) {
-		ListTag nbttaglist = compoundTag.getList("Items");
+		if (compoundTag.containsKey("BoxSize")) {
+			BoxSize[] sizes = BoxSize.values();
+			int ordinal = compoundTag.getInteger("BoxSize");
+			this.setBoxSize(sizes[ordinal >= 0 && ordinal < sizes.length ? ordinal : BoxSize.LARGE.ordinal()]);
+		}
 		this.chestContents = new ItemStack[this.getContainerSize()];
-		for (int i = 0; i < nbttaglist.tagCount(); ++i) {
-			CompoundTag itemTag = (CompoundTag) nbttaglist.tagAt(i);
-			int slot = itemTag.getByte("Slot") & 255;
-			if (slot >= 0 && slot < this.chestContents.length) {
-				this.chestContents[slot] = ItemStack.readItemStackFromNbt(itemTag);
+		if (compoundTag.containsKey("Items")) {
+			ListTag nbttaglist = compoundTag.getList("Items");
+			if (nbttaglist != null) {
+				for (int i = 0; i < nbttaglist.tagCount(); ++i) {
+					CompoundTag itemTag = (CompoundTag) nbttaglist.tagAt(i);
+					int slot = itemTag.getByte("Slot") & 255;
+					if (slot >= 0 && slot < this.chestContents.length) {
+						this.chestContents[slot] = ItemStack.readItemStackFromNbt(itemTag);
+					}
+				}
 			}
 		}
-
-		if (compoundTag.containsKey("BoxSize")) {
-			this.setBoxSize(BoxSize.values()[compoundTag.getInteger("BoxSize")]);
-		}
-
 		savedBlockId = compoundTag.getInteger("SavedBlockID");
 		savedBlockMeta = compoundTag.getInteger("SavedBlockMeta");
-
 		halloween = compoundTag.getBoolean("Halloween");
-
 		if (compoundTag.containsKey("EntityCompoundTag")) {
 			entityCompoundTag = compoundTag.getCompound("EntityCompoundTag");
 		}
-
+		if (compoundTag.containsKey("SavedEntityClass")) {
+			savedEntityClass = compoundTag.getString("SavedEntityClass");
+		}
+		if (compoundTag.containsKey("SavedTileEntityClass")) {
+			savedTileEntityClass = compoundTag.getString("SavedTileEntityClass");
+		}
 		if (compoundTag.containsKey("SavedEntityNamespace")) {
 			try {
 				savedEntityNamespaceId = NamespaceID.getPermanent(compoundTag.getString("SavedEntityNamespace"));
-				Paperwork.LOGGER.info("Entity loaded: {}", savedEntityNamespaceId);
 			} catch (HardIllegalArgumentException e) {
-				throw new RuntimeException(e);
+				savedEntityNamespaceId = null;
 			}
 		}
-
 		if (compoundTag.containsKey("Color")) {
 			color = DyeColor.colorFromItemMeta(compoundTag.getInteger("Color"));
 		}
+		this.slotsLocked = savedBlockId != 0 || savedEntityClass != null || savedEntityNamespaceId != null;
 	}
 
 	@Override
@@ -191,12 +212,19 @@ public class EntityCardboardBox extends Entity implements Container {
 			compoundTag.putInt("Color", color.itemMeta);
 		}
 
-		if(entityCompoundTag != null) {
+		if (entityCompoundTag != null) {
 			compoundTag.putCompound("EntityCompoundTag", entityCompoundTag);
 		}
 
+		if (savedEntityClass != null) {
+			compoundTag.putString("SavedEntityClass", savedEntityClass);
+		}
+
+		if (savedTileEntityClass != null) {
+			compoundTag.putString("SavedTileEntityClass", savedTileEntityClass);
+		}
+
 		if (savedEntityNamespaceId != null) {
-			Paperwork.LOGGER.info("Entity saved: {}", savedEntityNamespaceId);
 			compoundTag.putString("SavedEntityNamespace", savedEntityNamespaceId.toString());
 		}
 	}
@@ -325,40 +353,112 @@ public class EntityCardboardBox extends Entity implements Container {
 	@Override
 	public boolean hurt(Entity attacker, int baseDamage, DamageType type) {
 		if (attacker instanceof Player || type == DamageType.DROWN || type == DamageType.FIRE) {
-			ItemStack stack = null;
-
-			switch (boxSize) {
-				case SMALL: stack =  new ItemStack(PaperworkItems.CARDBOARD_BOX_SMALL); break;
-				case MEDIUM: stack =  new ItemStack(PaperworkItems.CARDBOARD_BOX_MEDIUM); break;
-				case REGULAR: stack =  new ItemStack(PaperworkItems.CARDBOARD_BOX_REGULAR); break;
-				case LARGE: stack =  new ItemStack(PaperworkItems.CARDBOARD_BOX_LARGE); break;
+			int bx = MathHelper.floor(this.x);
+			int by = MathHelper.floor(this.y);
+			int bz = MathHelper.floor(this.z);
+			if (this.restoreCaptured(this.world, bx, by, bz)) {
+				// The captured block or mob is back: the box item is empty.
+				this.chestContents = new ItemStack[this.getContainerSize()];
 			}
-
-			if (this.getSavedBlockId() != 0) {
-				world.setBlockAndMetadataWithNotify((int) x, (int) y, (int) z, this.getSavedBlockId(), this.getSavedBlockMeta());
-
-				if (savedEntityNamespaceId != null) {
-					TileEntity newTileEntity = TileEntityDispatcher.createAndLoadEntity(entityCompoundTag);
-					world.setTileEntity((int) x, (int) y, (int) z, newTileEntity);
-				}
-			} else if(savedEntityNamespaceId != null) {
-				// Constructor<? extends Entity> constructor = EntityDispatcher.classForId(savedEntityNamespaceId).getDeclaredConstructor(World.class);
-				//constructor.setAccessible(true);
-				// Entity newEntity = constructor.newInstance(world);
-
-//					newEntity.readAdditionalSaveData(this.entityCompoundTag);
-//					newEntity.moveTo(x + 0.5, y, z + 0.5, 0, 0);
-//					newEntity.spawnInit();
-//					world.entityJoinedWorld(newEntity);
-			}
-
-			dropAdditionalContent();
-			dropItem(stack, 0);
-			dropContents(world, (int) x, (int) y, (int) z);
+			ItemStack stack = new ItemStack(boxItem());
+			CompoundTag tag = new CompoundTag();
+			this.addAdditionalSaveData(tag);
+			stack.setData(tag);
+			dropItem(stack, 0.0F);
 			this.remove();
 			return super.hurt(attacker, baseDamage, type);
 		}
 		return false;
+	}
+
+	/// The box item of the size of this box.
+	private net.minecraft.core.item.Item boxItem() {
+		return switch (boxSize) {
+			case SMALL -> PaperworkItems.CARDBOARD_BOX_SMALL;
+			case MEDIUM -> PaperworkItems.CARDBOARD_BOX_MEDIUM;
+			case REGULAR -> PaperworkItems.CARDBOARD_BOX_REGULAR;
+			case LARGE -> PaperworkItems.CARDBOARD_BOX_LARGE;
+		};
+	}
+
+	/// Puts back the captured block (with its tile entity) or the captured
+	/// entity at the given position. Returns true when something was restored.
+	public boolean restoreCaptured(World world, int bx, int by, int bz) {
+		if (this.savedBlockId != 0) {
+			world.setBlockAndMetadataWithNotify(bx, by, bz, this.savedBlockId, this.savedBlockMeta);
+			if (this.entityCompoundTag != null) {
+				TileEntity tileEntity = recreateTileEntity();
+				if (tileEntity != null) {
+					world.setTileEntity(new TilePos(bx, by, bz), tileEntity);
+				}
+			}
+			clearCapture();
+			return true;
+		}
+		if (this.entityCompoundTag != null && (this.savedEntityClass != null || this.savedEntityNamespaceId != null)) {
+			Entity entity = recreateEntity(world);
+			if (entity != null) {
+				entity.moveTo(bx + 0.5, by, bz + 0.5, 0, 0);
+				entity.spawnInit();
+				world.entityJoinedWorld(entity);
+				clearCapture();
+				return true;
+			}
+		}
+		clearCapture();
+		return false;
+	}
+
+	private @Nullable TileEntity recreateTileEntity() {
+		if (this.savedTileEntityClass != null) {
+			try {
+				Class<?> cls = Class.forName(this.savedTileEntityClass);
+				if (TileEntity.class.isAssignableFrom(cls)) {
+					TileEntity tileEntity = (TileEntity) cls.getDeclaredConstructor().newInstance();
+					tileEntity.readFromNBT(this.entityCompoundTag);
+					return tileEntity;
+				}
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				LOGGER.warn("[CardboardBox] could not recreate tile entity {}", this.savedTileEntityClass, e);
+			}
+		}
+		if (this.savedEntityNamespaceId != null) {
+			try {
+				return TileEntityDispatcher.createAndLoadEntity(this.entityCompoundTag);
+			} catch (RuntimeException e) {
+				LOGGER.warn("[CardboardBox] could not load tile entity {}", this.savedEntityNamespaceId, e);
+			}
+		}
+		return null;
+	}
+
+	private @Nullable Entity recreateEntity(World world) {
+		Entity entity = SavedEntityNbt.recreate(this.savedEntityClass, this.entityCompoundTag, world);
+		if (entity != null) {
+			return entity;
+		}
+		if (this.savedEntityNamespaceId != null) {
+			try {
+				Entity loaded = EntityDispatcher.getInstance().createEntityInWorld(this.savedEntityNamespaceId, world);
+				if (loaded != null) {
+					loaded.readAdditionalSaveData(this.entityCompoundTag);
+				}
+				return loaded;
+			} catch (RuntimeException e) {
+				LOGGER.warn("[CardboardBox] could not recreate entity {}", this.savedEntityNamespaceId, e);
+			}
+		}
+		return null;
+	}
+
+	private void clearCapture() {
+		this.savedBlockId = 0;
+		this.savedBlockMeta = 0;
+		this.savedEntityClass = null;
+		this.savedTileEntityClass = null;
+		this.savedEntityNamespaceId = null;
+		this.entityCompoundTag = null;
+		this.slotsLocked = false;
 	}
 
 	public @Nullable ItemStack getItem(int index) {
@@ -416,24 +516,14 @@ public class EntityCardboardBox extends Entity implements Container {
 		updateWeightStatus();
 	}
 
-	public void dropContents(World world, int x, int y, int z) {
-		for (int i = 0; i < this.getContainerSize(); ++i) {
-			ItemStack itemStack = this.getItem(i);
-			if (itemStack != null) {
-				EntityItem item = world.dropItem(x, y, z, itemStack);
-				item.xd *= 0.5;
-				item.yd *= 0.5;
-				item.zd *= 0.5;
-				item.pickupDelay = 0;
-			}
-		}
-	}
-
 	public void setEntity(Entity entity) {
-//		this.entityCompoundTag = new CompoundTag();
-//		entity.addAdditionalSaveData(entityCompoundTag);
-//		savedEntityNamespaceId = EntityDispatcher.idForClass(entity.getClass());
-//		savedEntityNamespaceId.makePermanent();
+		this.entityCompoundTag = new CompoundTag();
+		entity.addAdditionalSaveData(this.entityCompoundTag);
+		this.savedEntityClass = entity.getClass().getName();
+		EntityDispatcher.EntityDispatcherEntry<?> entry =
+			EntityDispatcher.getInstance().entryForClass((Class) entity.getClass());
+		this.savedEntityNamespaceId = entry == null ? null : entry.namespaceID;
+		this.slotsLocked = true;
 	}
 
 	@Override
