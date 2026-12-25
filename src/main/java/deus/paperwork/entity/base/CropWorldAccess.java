@@ -1,5 +1,6 @@
 package deus.paperwork.entity.base;
 
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.block.BlockLogicCropsWheat;
 import net.minecraft.core.block.Blocks;
@@ -78,9 +79,8 @@ public final class CropWorldAccess {
 		// tile would silently eat the seed.
 		if (mob.world.getBlockType(posc).id() != Blocks.AIR.id()) return false;
 
-		ItemStack stack = inventory.findStackOf(Items.SEEDS_WHEAT);
-		if (stack == null) return false;
-		stack.consumeItem(null);
+		ItemStack seed = ItemStore.of(inventory).take(s -> s.getItem() == Items.SEEDS_WHEAT, 1);
+		if (seed == null) return false;
 
 		mob.world.setBlockTypeNotify(posc, Blocks.CROPS_WHEAT);
 		return true;

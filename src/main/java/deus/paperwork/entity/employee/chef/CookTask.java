@@ -934,11 +934,6 @@ public class CookTask implements Task {
 		return cooked != null ? cooked : inventory.take(s -> true, Integer.MAX_VALUE);
 	}
 
-	/// Removes one unit of the first item stack from the inventory (any kind).
-	private ItemStack removeOneFromInventory() {
-		return inventory.take(s -> true, 1);
-	}
-
 	/// Marks an item stack as cooked by writing an NBT flag.
 	private void markCooked(ItemStack stack) {
 		CompoundTag data = stack.getData();

@@ -27,7 +27,7 @@ public class Consume implements Task {
 	private final Supplier<Optional<Food>> source;
 
 	private boolean ate = false;
-	private Food currentFood = null;
+	private Food food = null;
 	private Reach<TilePosc> reach = null;
 
 	public Consume(AgentMob mob, Supplier<Optional<Food>> source) {
@@ -38,7 +38,7 @@ public class Consume implements Task {
 	@Override
 	public void start() {
 		ate = false;
-		currentFood = null;
+		food = null;
 		reach = null;
 	}
 
@@ -51,10 +51,11 @@ public class Consume implements Task {
 			Paperwork.LOGGER.info("[Consume] no Food source supplied");
 			return TaskStatus.FAILURE;
 		}
-		Food food = maybeFood.get();
-		if (reach == null || currentFood != food) {
-			currentFood = food;
-			reach = new Reach<>(walkerFor(food), WALK_TIMEOUT_TICKS);
+		food = maybeFood.get();
+		if (reach == null) {
+			// One Reach for the whole task: the food source may hand out a fresh
+			// Food object every tick, and the walk timeout must survive that.
+			reach = new Reach<>(walkerFor(), WALK_TIMEOUT_TICKS);
 		}
 
 		Optional<TilePosc> chest = food.nearestChest(mob.x, mob.z);
@@ -74,7 +75,7 @@ public class Consume implements Task {
 			return TaskStatus.RUNNING;
 		}
 
-		boolean success = food.eatFrom(spot);
+		boolean success = this.food.eatFrom(spot);
 		Paperwork.LOGGER.info("[Consume] Eat attempt at {} -> {}", spot, success ? "OK" : "No food found");
 		if (success) {
 			mob.stopMoving();
@@ -87,7 +88,7 @@ public class Consume implements Task {
 
 	/// The walk to the food chest: the food seam supplies the approach tile,
 	/// the employee supplies the navigation and the eating reach.
-	private Reach.Walker<TilePosc> walkerFor(Food food) {
+	private Reach.Walker<TilePosc> walkerFor() {
 		return new Reach.Walker<>() {
 			@Override
 			public TilePosc approachTile(TilePosc target) {
@@ -121,7 +122,7 @@ public class Consume implements Task {
 	public void stop(StopReason reason) {
 		Paperwork.LOGGER.info("[Consume] stop ({}) — resetting", reason);
 		ate = false;
-		currentFood = null;
+		food = null;
 		reach = null;
 		mob.stopMoving();
 	}

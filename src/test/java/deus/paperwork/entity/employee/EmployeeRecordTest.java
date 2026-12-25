@@ -94,4 +94,20 @@ class EmployeeRecordTest {
 
 		assertEquals(new TilePos(5, 64, 5), read.destChest().orElseThrow());
 	}
+	@Test
+	void theGuardStateRoundTripsThroughTheRecord() {
+		deus.paperwork.entity.employee.guard.GuardJobState written =
+			new deus.paperwork.entity.employee.guard.GuardJobState();
+		written.setWeapon(deus.paperwork.entity.employee.guard.GuardWeapon.BOW, 4);
+		CompoundTag tag = new CompoundTag();
+		new EmployeeRecord(false, HairStyle.HEAD).saveTo(tag, written);
+
+		deus.paperwork.entity.employee.guard.GuardJobState read =
+			new deus.paperwork.entity.employee.guard.GuardJobState();
+		EmployeeRecord.loadFrom(tag, new EmployeeRecord(true, HairStyle.NONE), read);
+
+		assertEquals(deus.paperwork.entity.employee.guard.GuardWeapon.BOW, read.weapon());
+		assertEquals(4, read.weaponSlot());
+	}
+
 }

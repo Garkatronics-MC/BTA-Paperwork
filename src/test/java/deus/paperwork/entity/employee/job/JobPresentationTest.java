@@ -44,4 +44,12 @@ class JobPresentationTest {
 		assertNull(EmployeeModelSpec.empty().headFollowBone());
 		assertNull(new EmployeeModelSpec(java.util.List.of()).headFollowBone());
 	}
+	@Test
+	void eachJobReturnsItsAccessorySet() {
+		assertTrue(new PlainJob().accessories().isEmpty());
+		assertTrue(new GuardJob().accessories().isEmpty());
+		assertEquals("toque", new ChefJob().accessories().get(0).model());
+		assertEquals("farmer_bag", new FarmerJob().accessories().get(0).model());
+	}
+
 }

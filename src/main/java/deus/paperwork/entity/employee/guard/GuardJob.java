@@ -3,16 +3,12 @@ package deus.paperwork.entity.employee.guard;
 import deus.brainless.agent.Agent;
 import deus.brainless.agent.Snapshot;
 import deus.paperwork.Paperwork;
-import deus.paperwork.core.util.PoscArea;
 import deus.paperwork.entity.employee.EmployeeRecord;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.entity.employee.inventory.ItemStore;
-import deus.paperwork.entity.employee.enums.EmployeeAlert;
-import deus.paperwork.entity.employee.job.EmployeeAccessory;
 import deus.paperwork.entity.employee.job.EmployeeJob;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
 import deus.paperwork.entity.employee.job.EmployeeJobs;
-import deus.paperwork.entity.employee.job.EmployeeModelSpec;
 import deus.paperwork.entity.employee.model.EmployeeStats;
 import deus.paperwork.entity.employee.model.EmployeeStations;
 import deus.paperwork.entity.employee.model.EmployeeTraits;
@@ -23,8 +19,6 @@ import net.minecraft.core.net.command.TextFormatting;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
 
-import java.util.List;
-import java.util.Optional;
 
 /// El oficio guard: un empleado que persigue y ataca a los mobs hostiles.
 ///
@@ -234,15 +228,7 @@ public final class GuardJob implements EmployeeJob {
 	}
 
 	private static int putInInventory(MobEmployee mob, ItemStack held) {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			if (mob.inventory.getItem(i) == null) {
-				ItemStack copy = held.copy();
-				copy.stackSize = 1;
-				mob.inventory.setItem(i, copy);
-				return i;
-			}
-		}
-		return -1;
+		return ItemStore.of(mob.inventory).insertInEmptySlot(held);
 	}
 
 	private static boolean inventoryFull(Player player) {

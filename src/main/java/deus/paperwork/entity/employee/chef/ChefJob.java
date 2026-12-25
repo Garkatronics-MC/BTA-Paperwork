@@ -2,7 +2,6 @@ package deus.paperwork.entity.employee.chef;
 
 import deus.brainless.agent.Agent;
 import deus.paperwork.entity.employee.MobEmployee;
-import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.job.EmployeeAccessory;
 import deus.paperwork.entity.employee.job.EmployeeJob;
 import deus.paperwork.entity.employee.job.EmployeeJobState;

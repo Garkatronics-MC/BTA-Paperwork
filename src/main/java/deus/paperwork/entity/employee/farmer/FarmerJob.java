@@ -4,7 +4,6 @@ import deus.brainless.agent.Agent;
 import deus.paperwork.entity.base.CropWorldAccess;
 import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.MobEmployee;
-import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.job.EmployeeAccessory;
 import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.entity.employee.job.EmployeeJob;

@@ -41,10 +41,8 @@ import net.minecraft.core.entity.IItemHolding;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.enums.HumanArmorShape;
 import net.minecraft.core.item.IArmorItem;
-import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemFood;
 import net.minecraft.core.item.ItemStack;
-import net.minecraft.core.item.Items;
 import net.minecraft.core.net.command.TextFormatting;
 import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.world.World;
@@ -1156,14 +1154,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		return true;
 	}
 
-	/// Tells the player the employee's inventory is full, without consuming.
-	private boolean inventoryFull(Player player) {
-		if (!player.world.isClientSide) {
-			player.sendMessage(TextFormatting.Base.RED, "[Employee] the employee's inventory is full.");
-		}
-		return true;
-	}
-
 	/// Stores the arrows that fit into the employee inventory. Returns how many
 	/// were stored. The caller consumes that amount from the player's stack.
 	public static int storeArrows(ContainerMob inventory, ItemStack held) {
@@ -1188,8 +1178,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	@Override
 	public void setHeldItem(@Nullable ItemStack itemStack) {
-		// El ítem en la mano del guardia se gestiona a través del job state
-		// (equipGuardWeapon), no directamente por esta vía.
+		// The held item comes from the job (the guard's weapon), never set here.
 	}
 
 	@Override

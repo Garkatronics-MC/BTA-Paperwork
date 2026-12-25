@@ -48,6 +48,10 @@ public interface ItemStore {
 		return moved;
 	}
 
+	/// Puts a fresh single copy of {``stack``} into the first empty slot.
+	/// Returns the slot index, or -1 when the store is full.
+	int insertInEmptySlot(ItemStack stack);
+
 	/// The store over any inventory container.
 	static ItemStore of(Container container) {
 		return new ContainerItemStore(container);

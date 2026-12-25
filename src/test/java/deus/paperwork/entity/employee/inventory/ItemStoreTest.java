@@ -150,4 +150,31 @@ class ItemStoreTest {
 
 		assertEquals(0, ItemStore.transfer(ItemStore.of(chest), ItemStore.of(employee), SEEDS, 16));
 	}
+	@Test
+	void arrowsAndWheatAreCountedAndTakenByKind() {
+		ContainerMob employee = container(9);
+		employee.setItem(2, new ItemStack(Items.AMMO_ARROW, 7));
+		employee.setItem(5, new ItemStack(Items.WHEAT, 12));
+
+		ItemStore store = ItemStore.of(employee);
+
+		assertEquals(7, store.count(s -> s.getItem() == Items.AMMO_ARROW));
+		assertEquals(12, store.count(s -> s.getItem() == Items.WHEAT));
+		assertEquals(1, store.take(s -> s.getItem() == Items.AMMO_ARROW, 1).stackSize);
+		assertEquals(6, store.count(s -> s.getItem() == Items.AMMO_ARROW));
+		assertEquals(12, store.take(s -> s.getItem() == Items.WHEAT, 64).stackSize);
+		assertEquals(0, store.count(s -> s.getItem() == Items.WHEAT));
+	}
+
+	@Test
+	void insertInEmptySlotReturnsTheSlotOrMinusOne() {
+		ContainerMob employee = container(2);
+		ItemStore store = ItemStore.of(employee);
+
+		assertEquals(0, store.insertInEmptySlot(new ItemStack(Items.TOOL_BOW, 1)));
+		assertEquals(1, store.insertInEmptySlot(new ItemStack(Items.TOOL_SWORD_IRON, 1)));
+		assertEquals(-1, store.insertInEmptySlot(new ItemStack(Items.COAL, 4)));
+		assertEquals(1, employee.getItem(0).stackSize, "a fresh slot holds a single copy");
+	}
+
 }

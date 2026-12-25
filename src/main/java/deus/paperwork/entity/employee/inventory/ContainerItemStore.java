@@ -62,6 +62,19 @@ final class ContainerItemStore implements ItemStore {
 	}
 
 	@Override
+	public int insertInEmptySlot(ItemStack stack) {
+		for (int i = 0; i < container.getContainerSize(); i++) {
+			if (container.getItem(i) == null) {
+				ItemStack copy = stack.copy();
+				copy.stackSize = 1;
+				container.setItem(i, copy);
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	@Override
 	public int insert(ItemStack stack) {
 		int original = stack.stackSize;
 		// Merge into existing stacks first.

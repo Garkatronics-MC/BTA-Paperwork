@@ -1,5 +1,6 @@
 package deus.paperwork.entity.base;
 
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.block.Block;
 import net.minecraft.core.block.Blocks;
@@ -108,7 +109,7 @@ public final class MobWorldAccess {
 
 			int before = stack.stackSize;
 
-			inventory.insertItem(stack);
+			ItemStore.of(inventory).insert(stack);
 
 			if (stack.stackSize < before) {
 
