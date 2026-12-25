@@ -114,4 +114,22 @@ class EmployeeHudStateTest {
 			progress
 		).progress();
 	}
+	@Test
+	void everyHudValueSurvivesTheWireRoundTrip() {
+		for (EmployeeAlert alert : EmployeeAlert.values()) {
+			for (EmployeeStateIcons state : EmployeeStateIcons.values()) {
+				for (EmployeeEmotions emotion : EmployeeEmotions.values()) {
+					for (float progress : new float[]{0.0f, 0.25f, 0.5f, 1.0f}) {
+						EmployeeHudState written = new EmployeeHudState(alert, state, emotion, progress);
+						EmployeeHudState.Encoded encoded = written.encode();
+						EmployeeHudState read = EmployeeHudState.fromOrdinals(encoded);
+						assertEquals(alert, read.alert());
+						assertEquals(state, read.state());
+						assertEquals(emotion, read.emotion());
+						assertEquals(progress, read.progress(), 0.001f);
+					}
+				}
+			}
+		}
+	}
 }

@@ -105,18 +105,19 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	// ------------------------------------------------------------------ synched data
 
-	// 0, 1 and 2 belong to vanilla (shared flags, skin variant, health)
-	private static final int DATA_JOB_ID         = 3;
-	private static final int DATA_IS_WOMAN        = 4;
-	private static final int DATA_ALERT           = 5;
-	private static final int DATA_STATE           = 6;
-	private static final int DATA_EMOTION         = 7;
-	private static final int DATA_PROGRESS        = 8;
-	private static final int DATA_INVENTORY_START = 9;
-	private static final int DATA_HAIR_STYLE      = 18;
-	private static final int DATA_ARMOR_START     = 19;
-	private static final int DATA_GUARD_WEAPON      = 23;
-	private static final int DATA_GUARD_WEAPON_SLOT = 24;
+	// The slot numbers come from one allocation step (see EmployeeSyncLayout).
+	private static final EmployeeSyncLayout SYNC = EmployeeSyncLayout.DEFAULT;
+	private static final int DATA_JOB_ID           = SYNC.jobId;
+	private static final int DATA_IS_WOMAN         = SYNC.isWoman;
+	private static final int DATA_ALERT            = SYNC.alert;
+	private static final int DATA_STATE            = SYNC.state;
+	private static final int DATA_EMOTION          = SYNC.emotion;
+	private static final int DATA_PROGRESS         = SYNC.progress;
+	private static final int DATA_INVENTORY_START  = SYNC.inventoryStart;
+	private static final int DATA_HAIR_STYLE       = SYNC.hairStyle;
+	private static final int DATA_ARMOR_START      = SYNC.armorStart;
+	private static final int DATA_GUARD_WEAPON     = SYNC.guardWeapon;
+	private static final int DATA_GUARD_WEAPON_SLOT = SYNC.guardWeaponSlot;
 
 	/// The number of slots of the inventory of an employee.
 	public static final int INVENTORY_SIZE = 9;
@@ -236,18 +237,18 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		// class exist: only literals may be used here.
 		this.entityData.define(DATA_JOB_ID, EmployeeJobs.PLAIN_ID, String.class);
 		this.entityData.define(DATA_IS_WOMAN, (byte) 0, Byte.class);
-		this.entityData.define(DATA_ALERT, (byte) EmployeeAlert.GOOD.ordinal(), Byte.class);
-		this.entityData.define(DATA_STATE, (byte) EmployeeStateIcons.GOOD.ordinal(), Byte.class);
-		this.entityData.define(DATA_EMOTION, (byte) EmployeeEmotions.HAPPY.ordinal(), Byte.class);
+		this.entityData.define(DATA_ALERT, EmployeeRecord.encode(EmployeeAlert.GOOD), Byte.class);
+		this.entityData.define(DATA_STATE, EmployeeRecord.encode(EmployeeStateIcons.GOOD), Byte.class);
+		this.entityData.define(DATA_EMOTION, EmployeeRecord.encode(EmployeeEmotions.HAPPY), Byte.class);
 		this.entityData.define(DATA_PROGRESS, (short) 0, Short.class);
-		this.entityData.define(DATA_HAIR_STYLE, (byte) HairStyle.NONE.ordinal(), Byte.class);
+		this.entityData.define(DATA_HAIR_STYLE, EmployeeRecord.encode(HairStyle.NONE), Byte.class);
 		for (int i = 0; i < INVENTORY_SIZE; i++) {
 			this.entityData.define(DATA_INVENTORY_START + i, (ItemStack) null, ItemStack.class);
 		}
 		for (int i = 0; i < ARMOR_SIZE; i++) {
 			this.entityData.define(DATA_ARMOR_START + i, (ItemStack) null, ItemStack.class);
 		}
-		this.entityData.define(DATA_GUARD_WEAPON, (byte) GuardWeapon.NONE.ordinal(), Byte.class);
+		this.entityData.define(DATA_GUARD_WEAPON, EmployeeRecord.encode(GuardWeapon.NONE), Byte.class);
 		this.entityData.define(DATA_GUARD_WEAPON_SLOT, (byte) -1, Byte.class);
 	}
 
@@ -332,19 +333,12 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	/// the client draws the same one, so the employee does not change its look
 	/// from one side to the other.
 	public HairStyle hairStyle() {
-		return hairStyleFromData(this.entityData.getByte(DATA_HAIR_STYLE));
+		return EmployeeRecord.decodeHairStyle(this.entityData.getByte(DATA_HAIR_STYLE));
 	}
 
 	/// Sets the hairstyle of this employee.
 	public void setHairStyle(HairStyle style) {
-		this.entityData.set(DATA_HAIR_STYLE, (byte) style.ordinal());
-	}
-
-	/// The hairstyle of the synced data. A value out of range means no hair.
-	static HairStyle hairStyleFromData(byte raw) {
-		HairStyle[] values = HairStyle.values();
-		int ordinal = raw & 0xFF;
-		return ordinal < values.length ? values[ordinal] : HairStyle.NONE;
+		this.entityData.set(DATA_HAIR_STYLE, EmployeeRecord.encode(style));
 	}
 
 	/// The hairstyle whose hair piece is applied on this side.
@@ -816,10 +810,11 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			stats.work
 		));
 
-		this.entityData.set(DATA_ALERT, (byte) hud.alert().ordinal());
-		this.entityData.set(DATA_STATE, (byte) hud.state().ordinal());
-		this.entityData.set(DATA_EMOTION, (byte) hud.emotion().ordinal());
-		this.entityData.set(DATA_PROGRESS, (short) Math.round(hud.progress() * EmployeeHudState.PROGRESS_SCALE));
+		EmployeeHudState.Encoded encoded = hud.encode();
+		this.entityData.set(DATA_ALERT, encoded.alert());
+		this.entityData.set(DATA_STATE, encoded.state());
+		this.entityData.set(DATA_EMOTION, encoded.emotion());
+		this.entityData.set(DATA_PROGRESS, encoded.progress());
 
 		currentAlert = hud.alert();
 		currentLowState = hud.state();
@@ -828,12 +823,12 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	/// Reads the HUD state published by the server and paints it (client only).
 	private void paintHud() {
-		EmployeeHudState hud = EmployeeHudState.fromOrdinals(
+		EmployeeHudState hud = EmployeeHudState.fromOrdinals(new EmployeeHudState.Encoded(
 			this.entityData.getByte(DATA_ALERT),
 			this.entityData.getByte(DATA_STATE),
 			this.entityData.getByte(DATA_EMOTION),
 			this.entityData.getShort(DATA_PROGRESS)
-		);
+		));
 
 		currentAlert = hud.alert();
 		currentLowState = hud.state();
@@ -1097,9 +1092,8 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	/// the wire), so the sword/bow switch is visible in the hand.
 	private GuardWeapon displayedGuardWeapon() {
 		if (world != null && world.isClientSide) {
-			byte ordinal = entityData.getByte(DATA_GUARD_WEAPON);
-			GuardWeapon[] values = GuardWeapon.values();
-			return ordinal >= 0 && ordinal < values.length ? values[ordinal] : GuardWeapon.NONE;
+			return EmployeeRecord.decode(
+				GuardWeapon.values(), entityData.getByte(DATA_GUARD_WEAPON), GuardWeapon.NONE);
 		}
 		GuardWeapon weapon = GuardJob.weaponOf(this);
 		return weapon == null ? GuardWeapon.NONE : weapon;
@@ -1116,7 +1110,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private void syncGuardWeapon() {
 		GuardWeapon weapon = GuardJob.weaponOf(this);
 		int slot = GuardJob.weaponSlotOf(this);
-		entityData.set(DATA_GUARD_WEAPON, (byte) (weapon == null ? GuardWeapon.NONE.ordinal() : weapon.ordinal()));
+		entityData.set(DATA_GUARD_WEAPON, EmployeeRecord.encode(weapon == null ? GuardWeapon.NONE : weapon));
 		entityData.set(DATA_GUARD_WEAPON_SLOT, (byte) slot);
 	}
 

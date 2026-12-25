@@ -1,5 +1,6 @@
 package deus.paperwork.entity.employee.model;
 
+import deus.paperwork.entity.employee.EmployeeRecord;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.enums.EmployeeEmotions;
 import deus.paperwork.entity.employee.enums.EmployeeStateIcons;
@@ -63,6 +64,21 @@ public record EmployeeHudState(
 		return new EmployeeHudState(alert, state, EmployeeEmotions.HAPPY, progress);
 	}
 
+	/// The HUD state as it travels through the synced data: the three icons as
+	/// the ordinal of their enum and the progress as a short scaled by
+	/// {@link #PROGRESS_SCALE}.
+	public record Encoded(byte alert, byte state, byte emotion, short progress) {}
+
+	/// Encodes the HUD state for the synced data.
+	public Encoded encode() {
+		return new Encoded(
+			EmployeeRecord.encode(alert),
+			EmployeeRecord.encode(state),
+			EmployeeRecord.encode(emotion),
+			(short) Math.round(progress * PROGRESS_SCALE)
+		);
+	}
+
 	/// Decodes the HUD state published by the server through the synced data.
 	///
 	/// The three icons travel as the ordinal of their enum and the progress
@@ -70,18 +86,17 @@ public record EmployeeHudState(
 	/// defensive: an ordinal out of range falls back to the neutral one
 	/// (GOOD / GOOD / HAPPY) and the progress is clipped to [0, 1].
 	public static EmployeeHudState fromOrdinals(byte alert, byte state, byte emotion, short progress) {
-		return new EmployeeHudState(
-			fromOrdinal(EmployeeAlert.values(), alert, EmployeeAlert.GOOD),
-			fromOrdinal(EmployeeStateIcons.values(), state, EmployeeStateIcons.GOOD),
-			fromOrdinal(EmployeeEmotions.values(), emotion, EmployeeEmotions.HAPPY),
-			(float) clamp(progress / PROGRESS_SCALE, 0.0, 1.0)
-		);
+		return fromOrdinals(new Encoded(alert, state, emotion, progress));
 	}
 
-	/// The enum value of an ordinal, or the fallback when it is out of range.
-	private static <E extends Enum<E>> E fromOrdinal(E[] values, byte raw, E fallback) {
-		int ordinal = raw & 0xFF;
-		return ordinal < values.length ? values[ordinal] : fallback;
+	/// Decodes the HUD state from its encoded wire form.
+	public static EmployeeHudState fromOrdinals(Encoded encoded) {
+		return new EmployeeHudState(
+			EmployeeRecord.decode(EmployeeAlert.values(), encoded.alert(), EmployeeAlert.GOOD),
+			EmployeeRecord.decode(EmployeeStateIcons.values(), encoded.state(), EmployeeStateIcons.GOOD),
+			EmployeeRecord.decode(EmployeeEmotions.values(), encoded.emotion(), EmployeeEmotions.HAPPY),
+			(float) clamp(encoded.progress() / PROGRESS_SCALE, 0.0, 1.0)
+		);
 	}
 
 	private static EmployeeStateIcons computeState(Conditions in) {

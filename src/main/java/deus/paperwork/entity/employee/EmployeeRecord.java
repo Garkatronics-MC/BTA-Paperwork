@@ -22,6 +22,23 @@ public final class EmployeeRecord {
 		this.hairStyle = hairStyle == null ? HairStyle.NONE : hairStyle;
 	}
 
+	/// Encodes an enum value for the synched data.
+	public static byte encode(Enum<?> value) {
+		return (byte) value.ordinal();
+	}
+
+	/// Decodes an enum value from the synched data: an ordinal out of range
+	/// falls back to the neutral value.
+	public static <E extends Enum<E>> E decode(E[] values, byte raw, E fallback) {
+		int ordinal = raw & 0xFF;
+		return ordinal < values.length ? values[ordinal] : fallback;
+	}
+
+	/// The hairstyle of the synched data. A value out of range means no hair.
+	public static HairStyle decodeHairStyle(byte raw) {
+		return decode(HairStyle.values(), raw, HairStyle.NONE);
+	}
+
 	public boolean isWoman() {
 		return woman;
 	}
