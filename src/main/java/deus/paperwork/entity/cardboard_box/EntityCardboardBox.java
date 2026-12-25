@@ -134,7 +134,7 @@ public class EntityCardboardBox extends Entity implements Container {
 	}
 
 	public String getNameTranslationKey() {
-		return "container.chest.name";
+		return "entity.paperwork.cardboard_box.name";
 	}
 
 	public int getMaxStackSize() {

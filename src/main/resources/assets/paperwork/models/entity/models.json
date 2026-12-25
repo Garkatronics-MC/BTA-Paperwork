@@ -29,7 +29,8 @@
       "main": "geometry.paperwork.donut"
     },
     "paperwork:cardboard_box": {
-      "main": "geometry.paperwork.cardboard_box"
+      "main": "geometry.paperwork.cardboard_box",
+      "gift_box": "geometry.paperwork.gift_box"
     },
     "paperwork:gift_box": {
       "main": "geometry.paperwork.gift_box"
