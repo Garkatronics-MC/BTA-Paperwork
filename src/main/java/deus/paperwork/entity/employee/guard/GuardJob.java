@@ -6,6 +6,7 @@ import deus.paperwork.Paperwork;
 import deus.paperwork.core.util.PoscArea;
 import deus.paperwork.entity.employee.EmployeeRecord;
 import deus.paperwork.entity.employee.MobEmployee;
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.job.EmployeeAccessory;
 import deus.paperwork.entity.employee.job.EmployeeJob;
@@ -399,13 +400,7 @@ public final class GuardJob implements EmployeeJob {
 		if (mob == null) {
 			return false;
 		}
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && isArrow(stack.getItem())) {
-				return true;
-			}
-		}
-		return false;
+		return ItemStore.of(mob.inventory).count(GuardJob::isArrowStack) > 0;
 	}
 
 	/// Consume una flecha del inventario del guardia y devuelve el ítem
@@ -414,17 +409,11 @@ public final class GuardJob implements EmployeeJob {
 		if (mob == null) {
 			return null;
 		}
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && isArrow(stack.getItem())) {
-				Item arrow = stack.getItem();
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					mob.inventory.setItem(i, null);
-				}
-				return arrow;
-			}
-		}
-		return null;
+		ItemStack taken = ItemStore.of(mob.inventory).take(GuardJob::isArrowStack, 1);
+		return taken == null ? null : taken.getItem();
+	}
+
+	private static boolean isArrowStack(ItemStack stack) {
+		return isArrow(stack.getItem());
 	}
 }

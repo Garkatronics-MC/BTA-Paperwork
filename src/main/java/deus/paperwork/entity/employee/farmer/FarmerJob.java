@@ -6,6 +6,7 @@ import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.job.EmployeeAccessory;
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.entity.employee.job.EmployeeJob;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
 import deus.paperwork.entity.employee.job.EmployeeJobs;
@@ -115,7 +116,7 @@ public final class FarmerJob implements EmployeeJob {
 		if (mob == null) {
 			return 0;
 		}
-		ItemStack stack = mob.inventory.findStackOf(Items.WHEAT);
+		ItemStack stack = ItemStore.of(mob.inventory).find(s -> s.getItem() == Items.WHEAT);
 		return stack == null ? 0 : stack.stackSize;
 	}
 
@@ -176,7 +177,7 @@ public final class FarmerJob implements EmployeeJob {
 		if (!CropWorldAccess.getHarvestableBlocksInArea(mob, area.get()).isEmpty()) {
 			return true;
 		}
-		if (mob.inventory.findStackOf(Items.SEEDS_WHEAT) == null) {
+		if (ItemStore.of(mob.inventory).count(s -> s.getItem() == Items.SEEDS_WHEAT) == 0) {
 			return false;
 		}
 		return !CropWorldAccess.getSowableBlocksInArea(mob, area.get()).isEmpty();

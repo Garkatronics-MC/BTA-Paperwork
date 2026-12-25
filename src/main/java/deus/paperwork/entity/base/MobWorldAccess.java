@@ -137,51 +137,6 @@ public final class MobWorldAccess {
 		return false;
 	}
 
-	/// Takes up to `amount` items of a kind from a chest into an inventory.
-	/// Returns how many were taken.
-	///
-	/// The chest keeps what does not fit in the inventory.
-	public static int takeFromChest(ContainerMob inventory, TileEntityChest chest, Item item, int amount) {
-		if (inventory == null || chest == null || item == null || amount <= 0) {
-			return 0;
-		}
-
-		for (int i = 0; i < chest.getContainerSize(); i++) {
-			ItemStack stack = chest.getItem(i);
-
-			if (stack == null || stack.stackSize <= 0) {
-				continue;
-			}
-
-			if (!stack.getItem().equals(item)) {
-				continue;
-			}
-
-			int wanted = Math.min(amount, stack.stackSize);
-			ItemStack part = stack.copy();
-			part.stackSize = wanted;
-
-			inventory.insertItem(part);
-
-			// insertItem leaves what does not fit in the stack it is given.
-			int taken = wanted - part.stackSize;
-
-			if (taken <= 0) {
-				return 0;
-			}
-
-			stack.stackSize -= taken;
-
-			if (stack.stackSize <= 0) {
-				chest.setItem(i, null);
-			}
-
-			return taken;
-		}
-
-		return 0;
-	}
-
 	@Nullable
 	public static TilePos roamRandomPath(World world, PoscArea.Area2D area, Random rng) {
 

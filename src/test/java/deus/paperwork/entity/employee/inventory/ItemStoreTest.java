@@ -2,6 +2,7 @@ package deus.paperwork.entity.employee.inventory;
 
 import deus.paperwork.entity.base.ContainerMob;
 import deus.paperwork.support.TestWorld;
+import net.minecraft.core.block.entity.TileEntityChest;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -109,5 +110,44 @@ class ItemStoreTest {
 		assertEquals(8, inserted);
 		assertEquals(0, ItemStore.of(chest).count(IRON));
 		assertEquals(8, ItemStore.of(employeeSlots).count(IRON));
+	}
+	private static final Predicate<ItemStack> SEEDS = stack -> stack.getItem() == Items.SEEDS_WHEAT;
+
+	private static TileEntityChest chestWith(ItemStack stack) {
+		TileEntityChest chest = new TileEntityChest();
+		chest.setItem(0, stack);
+		return chest;
+	}
+
+	@Test
+	void transferMovesSeedsFromAChestToTheEmployeeAndKeepsTheRest() {
+		ContainerMob employee = container(9);
+		TileEntityChest chest = chestWith(new ItemStack(Items.SEEDS_WHEAT, 30));
+
+		int moved = ItemStore.transfer(ItemStore.of(chest), ItemStore.of(employee), SEEDS, 16);
+
+		assertEquals(16, moved);
+		assertEquals(16, ItemStore.of(employee).count(SEEDS));
+		assertEquals(14, chest.getItem(0).stackSize);
+	}
+
+	@Test
+	void transferLeavesTheChestUntouchedWhenTheEmployeeIsFull() {
+		ContainerMob employee = container(1);
+		ItemStore.of(employee).insert(new ItemStack(Items.WHEAT, 64));
+		TileEntityChest chest = chestWith(new ItemStack(Items.SEEDS_WHEAT, 30));
+
+		int moved = ItemStore.transfer(ItemStore.of(chest), ItemStore.of(employee), SEEDS, 16);
+
+		assertEquals(0, moved);
+		assertEquals(30, chest.getItem(0).stackSize);
+	}
+
+	@Test
+	void transferOfAKindTheChestDoesNotHaveMovesNothing() {
+		ContainerMob employee = container(9);
+		TileEntityChest chest = chestWith(new ItemStack(Items.WHEAT, 30));
+
+		assertEquals(0, ItemStore.transfer(ItemStore.of(chest), ItemStore.of(employee), SEEDS, 16));
 	}
 }

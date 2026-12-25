@@ -17,6 +17,7 @@ import deus.paperwork.entity.employee.job.EmployeeJob;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
 import deus.paperwork.entity.employee.job.EmployeeJobs;
 import deus.paperwork.entity.employee.model.EmployeeHudState;
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.entity.employee.model.EmployeeStats;
 import deus.paperwork.entity.employee.model.EmployeeStations;
 import deus.paperwork.entity.employee.model.EmployeeTraits;
@@ -1142,7 +1143,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 		// The piece that was already worn is returned to the inventory or dropped.
 		if (previous != null && previous.stackSize > 0) {
-			inventory.insertItem(previous);
+			ItemStore.of(inventory).insert(previous);
 			if (previous.stackSize > 0) {
 				world.dropItem((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), previous);
 			}
@@ -1163,30 +1164,16 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		return true;
 	}
 
-	/// Puts one copy of the held stack into the first empty inventory slot.
-	/// Returns the slot, or -1 when the inventory is full.
-	private int putInInventory(ItemStack held) {
-		for (int i = 0; i < inventory.getContainerSize(); i++) {
-			if (inventory.getItem(i) == null) {
-				ItemStack copy = held.copy();
-				copy.stackSize = 1;
-				inventory.setItem(i, copy);
-				return i;
-			}
-		}
-		return -1;
-	}
-
 	/// Stores the arrows that fit into the employee inventory. Returns how many
 	/// were stored. The caller consumes that amount from the player's stack.
 	public static int storeArrows(ContainerMob inventory, ItemStack held) {
 		if (inventory == null || held == null || held.stackSize <= 0) {
 			return 0;
 		}
-		// ContainerMob merges into existing stacks and fills empty slots, and
+		// The store merges into existing stacks and fills empty slots, and
 		// mutates the copy it is given; that keeps the held stack intact for
 		// the caller to consume exactly what was stored.
-		return inventory.insertItem(held.copy());
+		return ItemStore.of(inventory).insert(held.copy());
 	}
 
 	/// Consumes {@code amount} units from the stack the player is holding,

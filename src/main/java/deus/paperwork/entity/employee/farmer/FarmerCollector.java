@@ -3,6 +3,7 @@ package deus.paperwork.entity.employee.farmer;
 import deus.paperwork.Paperwork;
 import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.MobEmployee;
+import deus.paperwork.entity.employee.inventory.ItemStore;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.block.entity.TileEntityChest;
 import net.minecraft.core.item.Item;
@@ -54,7 +55,7 @@ public final class FarmerCollector {
 	/// Only when it has no seeds left: the inventory of an employee is small
 	/// and the wheat it gathers matters more than a stock of seeds.
 	private static void takeSeedsFromChests(MobEmployee mob) {
-		boolean hasSeeds = mob.inventory.findStackOf(Items.SEEDS_WHEAT) != null;
+		boolean hasSeeds = ItemStore.of(mob.inventory).count(s -> s.getItem() == Items.SEEDS_WHEAT) > 0;
 		long tick = mob.world.getTotalWorldTime();
 
 		if (!wantsSeeds(hasSeeds, tick)) {
@@ -68,7 +69,9 @@ public final class FarmerCollector {
 				continue;
 			}
 
-			int taken = MobWorldAccess.takeFromChest(mob.inventory, chest, Items.SEEDS_WHEAT, SEEDS_PER_TRIP);
+			int taken = ItemStore.transfer(
+				ItemStore.of(chest), ItemStore.of(mob.inventory),
+				s -> s.getItem() == Items.SEEDS_WHEAT, SEEDS_PER_TRIP);
 
 			if (taken > 0) {
 				Paperwork.LOGGER.info("[Farmer] took {} seeds from the chest at {}", taken, pos);

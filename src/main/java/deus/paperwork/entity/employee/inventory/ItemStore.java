@@ -34,6 +34,20 @@ public interface ItemStore {
 	/// inserted.
 	int insert(ItemStack stack);
 
+	/// Moves up to {@code max} items of a kind from one store to another.
+	/// Returns how many were moved; whatever does not fit stays in the source.
+	static int transfer(ItemStore from, ItemStore to, Predicate<ItemStack> kind, int max) {
+		ItemStack part = from.take(kind, max);
+		if (part == null) {
+			return 0;
+		}
+		int moved = to.insert(part);
+		if (part.stackSize > 0) {
+			from.insert(part);
+		}
+		return moved;
+	}
+
 	/// The store over any inventory container.
 	static ItemStore of(Container container) {
 		return new ContainerItemStore(container);
