@@ -1,8 +1,8 @@
 package deus.paperwork.entity.employee.chef;
 
 import com.mojang.nbt.tags.CompoundTag;
+import deus.paperwork.core.util.PosNbt;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
-import net.minecraft.core.world.pos.TilePos;
 import net.minecraft.core.world.pos.TilePosc;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,10 +23,6 @@ public class ChefJobState extends EmployeeJobState {
 	public static final String NBT_CURRENT_TARGET = "CurrentTarget";
 	public static final String NBT_FUEL_CHEST = "FuelChest";
 	public static final String NBT_SMELT_TICKS = "SmeltTicks";
-
-	private static final String NBT_X = "X";
-	private static final String NBT_Y = "Y";
-	private static final String NBT_Z = "Z";
 
 	/// The last chest the chef took raw ingredients from.
 	private Optional<TilePosc> sourceChest = Optional.empty();
@@ -97,32 +93,12 @@ public class ChefJobState extends EmployeeJobState {
 
 	@Override
 	public void saveToNBT(CompoundTag tag) {
-		sourceChest.ifPresent(pos -> {
-			CompoundTag chestTag = new CompoundTag();
-			writePos(chestTag, NBT_X, pos);
-			tag.putCompound(NBT_SOURCE_CHEST, chestTag);
-		});
-		destChest.ifPresent(pos -> {
-			CompoundTag chestTag = new CompoundTag();
-			writePos(chestTag, NBT_X, pos);
-			tag.putCompound(NBT_DEST_CHEST, chestTag);
-		});
+		sourceChest.ifPresent(pos -> PosNbt.writePos(tag, NBT_SOURCE_CHEST, pos));
+		destChest.ifPresent(pos -> PosNbt.writePos(tag, NBT_DEST_CHEST, pos));
 		tag.putString(NBT_COOK_PHASE, cookPhase);
-		cookStationPos.ifPresent(pos -> {
-			CompoundTag t = new CompoundTag();
-			writePos(t, NBT_X, pos);
-			tag.putCompound(NBT_COOK_STATION, t);
-		});
-		currentTarget.ifPresent(pos -> {
-			CompoundTag t = new CompoundTag();
-			writePos(t, NBT_X, pos);
-			tag.putCompound(NBT_CURRENT_TARGET, t);
-		});
-		fuelChest.ifPresent(pos -> {
-			CompoundTag t = new CompoundTag();
-			writePos(t, NBT_X, pos);
-			tag.putCompound(NBT_FUEL_CHEST, t);
-		});
+		cookStationPos.ifPresent(pos -> PosNbt.writePos(tag, NBT_COOK_STATION, pos));
+		currentTarget.ifPresent(pos -> PosNbt.writePos(tag, NBT_CURRENT_TARGET, pos));
+		fuelChest.ifPresent(pos -> PosNbt.writePos(tag, NBT_FUEL_CHEST, pos));
 		tag.putInt(NBT_SMELT_TICKS, smeltTicks);
 	}
 
@@ -140,64 +116,16 @@ public class ChefJobState extends EmployeeJobState {
 			return;
 		}
 
-		if (tag.containsKey(NBT_SOURCE_CHEST)) {
-			CompoundTag chestTag = tag.getCompound(NBT_SOURCE_CHEST);
-			if (chestTag != null) {
-				readPos(chestTag, NBT_X).ifPresent(this::setSourceChest);
-			}
-		}
-
-		if (tag.containsKey(NBT_DEST_CHEST)) {
-			CompoundTag chestTag = tag.getCompound(NBT_DEST_CHEST);
-			if (chestTag != null) {
-				readPos(chestTag, NBT_X).ifPresent(this::setDestChest);
-			}
-		}
+		sourceChest = PosNbt.readPos(tag, NBT_SOURCE_CHEST);
+		destChest = PosNbt.readPos(tag, NBT_DEST_CHEST);
 
 		cookPhase = tag.containsKey(NBT_COOK_PHASE) ? tag.getString(NBT_COOK_PHASE) : "SCAN_SOURCE";
 		if (cookPhase == null || cookPhase.isBlank()) cookPhase = "SCAN_SOURCE";
 
-		cookStationPos = Optional.empty();
-		if (tag.containsKey(NBT_COOK_STATION)) {
-			CompoundTag t = tag.getCompound(NBT_COOK_STATION);
-			if (t != null) readPos(t, NBT_X).ifPresent(this::setCookStationPos);
-		}
-
-		currentTarget = Optional.empty();
-		if (tag.containsKey(NBT_CURRENT_TARGET)) {
-			CompoundTag t = tag.getCompound(NBT_CURRENT_TARGET);
-			if (t != null) readPos(t, NBT_X).ifPresent(this::setCurrentTarget);
-		}
-
-		fuelChest = Optional.empty();
-		if (tag.containsKey(NBT_FUEL_CHEST)) {
-			CompoundTag t = tag.getCompound(NBT_FUEL_CHEST);
-			if (t != null) readPos(t, NBT_X).ifPresent(this::setFuelChest);
-		}
+		cookStationPos = PosNbt.readPos(tag, NBT_COOK_STATION);
+		currentTarget = PosNbt.readPos(tag, NBT_CURRENT_TARGET);
+		fuelChest = PosNbt.readPos(tag, NBT_FUEL_CHEST);
 
 		smeltTicks = tag.containsKey(NBT_SMELT_TICKS) ? tag.getInteger(NBT_SMELT_TICKS) : 0;
-	}
-
-	private static void writePos(CompoundTag tag, String key, TilePosc pos) {
-		CompoundTag corner = new CompoundTag();
-		corner.putInt(NBT_X, pos.x());
-		corner.putInt(NBT_Y, pos.y());
-		corner.putInt(NBT_Z, pos.z());
-		tag.putCompound(key, corner);
-	}
-
-	private static Optional<TilePosc> readPos(CompoundTag tag, String key) {
-		if (!tag.containsKey(key)) {
-			return Optional.empty();
-		}
-		CompoundTag corner = tag.getCompound(key);
-		if (corner == null) {
-			return Optional.empty();
-		}
-		return Optional.of(new TilePos(
-			corner.getInteger(NBT_X),
-			corner.getInteger(NBT_Y),
-			corner.getInteger(NBT_Z)
-		));
 	}
 }

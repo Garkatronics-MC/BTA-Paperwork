@@ -2,6 +2,9 @@ package deus.paperwork.entity.employee;
 
 import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.core.clothing.HairStyle;
+import deus.paperwork.core.util.PoscArea;
+import deus.paperwork.entity.employee.chef.ChefJobState;
+import net.minecraft.core.world.pos.TilePos;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,5 +58,40 @@ class EmployeeRecordTest {
 
 		assertFalse(loaded.isWoman());
 		assertEquals(HairStyle.NONE, loaded.hairStyle());
+	}
+	@Test
+	void aJobStateSavesAndLoadsThroughTheSameRecord() {
+		ChefJobState written = new ChefJobState();
+		written.setSourceChest(new TilePos(1, 64, 2));
+		written.setCookPhase("COOK");
+		written.setSmeltTicks(123);
+		CompoundTag tag = new CompoundTag();
+		new EmployeeRecord(false, HairStyle.HEAD).saveTo(tag, written);
+
+		ChefJobState read = new ChefJobState();
+		EmployeeRecord loaded = EmployeeRecord.loadFrom(
+			tag, new EmployeeRecord(true, HairStyle.PONYTAIL), read);
+
+		assertEquals(new TilePos(1, 64, 2), read.sourceChest().orElseThrow());
+		assertEquals("COOK", read.cookPhase());
+		assertEquals(123, read.smeltTicks());
+		assertEquals(HairStyle.HEAD, loaded.hairStyle());
+	}
+
+	@Test
+	void aJobStateTagLoadsWithoutTheAppearancePresent() {
+		ChefJobState written = new ChefJobState();
+		written.setDestChest(new TilePos(5, 64, 5));
+		EmployeeRecord record = new EmployeeRecord(true, HairStyle.NONE);
+		CompoundTag saved = new CompoundTag();
+		record.saveTo(saved, written);
+		// Old saves may carry the job state under JobState without the newer hair key.
+		CompoundTag full = new CompoundTag();
+		full.putCompound(EmployeeRecord.NBT_JOB_STATE, saved.getCompound(EmployeeRecord.NBT_JOB_STATE));
+
+		ChefJobState read = new ChefJobState();
+		EmployeeRecord.loadFrom(full, new EmployeeRecord(false, HairStyle.HEAD), read);
+
+		assertEquals(new TilePos(5, 64, 5), read.destChest().orElseThrow());
 	}
 }

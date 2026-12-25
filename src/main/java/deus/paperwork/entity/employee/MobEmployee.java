@@ -29,6 +29,7 @@ import deus.paperwork.core.clothing.HairStyle;
 import deus.paperwork.core.clothing.UniformPiece;
 import deus.paperwork.core.clothing.UniformShape;
 import deus.paperwork.core.util.PoscArea;
+import deus.paperwork.core.util.PosNbt;
 import deus.paperwork.core.util.RenderUtils;
 import deus.utils.annotations.RegisterEntity;
 import deus.utils.annotations.RegisterEntityRenderer;
@@ -131,7 +132,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	// ------------------------------------------------------------------ NBT keys
 
 	private static final String NBT_JOB       = "Job";
-	private static final String NBT_JOB_STATE = "JobState";
 	private static final String NBT_INVENTORY = "Inventory";
 	private static final String NBT_ARMOR     = "Armor";
 	private static final String NBT_ARMOR_SLOT = "Slot";
@@ -141,13 +141,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private static final String NBT_REST_AREA = "RestArea";
 	private static final String NBT_FOOD_AREA = "FoodArea";
 	private static final String NBT_HOME_AREA = "HomeArea";
-
-	/// Corner keys inside a zone tag.
-	private static final String NBT_A = "A";
-	private static final String NBT_B = "B";
-	private static final String NBT_X = "X";
-	private static final String NBT_Y = "Y";
-	private static final String NBT_Z = "Z";
 
 	private final EmployeeTraits traits = EmployeeTraits.random();
 	private final EmployeeStats stats = new EmployeeStats();
@@ -914,11 +907,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	public void addAdditionalSaveData(@NotNull CompoundTag tag) {
 		super.addAdditionalSaveData(tag);
 		tag.putString(NBT_JOB, jobId());
-		new EmployeeRecord(isWoman(), hairStyle()).saveTo(tag);
-
-		CompoundTag jobStateTag = new CompoundTag();
-		jobState().saveToNBT(jobStateTag);
-		tag.putCompound(NBT_JOB_STATE, jobStateTag);
+		new EmployeeRecord(isWoman(), hairStyle()).saveTo(tag, jobState());
 
 		CompoundTag inventoryTag = new CompoundTag();
 		inventory.saveToNBT(inventoryTag);
@@ -936,10 +925,10 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		}
 		tag.putCompound(NBT_ARMOR, armorTag);
 
-		writeArea(tag, NBT_WORK_AREA, workArea);
-		writeArea(tag, NBT_REST_AREA, restArea);
-		writeArea(tag, NBT_FOOD_AREA, foodArea);
-		writeArea(tag, NBT_HOME_AREA, homeArea);
+		workArea.ifPresent(area -> PosNbt.writeArea(tag, NBT_WORK_AREA, area));
+		restArea.ifPresent(area -> PosNbt.writeArea(tag, NBT_REST_AREA, area));
+		foodArea.ifPresent(area -> PosNbt.writeArea(tag, NBT_FOOD_AREA, area));
+		homeArea.ifPresent(area -> PosNbt.writeArea(tag, NBT_HOME_AREA, area));
 	}
 
 	@Override
@@ -949,14 +938,12 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		if (tag.containsKey(NBT_JOB)) {
 			setJob(tag.getString(NBT_JOB));
 		}
-		EmployeeRecord record = EmployeeRecord.loadFrom(tag, new EmployeeRecord(isWoman(), hairStyle()));
+		EmployeeRecord record = EmployeeRecord.loadFrom(tag,
+			new EmployeeRecord(isWoman(), hairStyle()), jobState());
 		setWoman(record.isWoman());
 		setHairStyle(record.hairStyle());
 		applyHairStyle();
-		if (tag.containsKey(NBT_JOB_STATE)) {
-			jobState().loadFromNBT(tag.getCompound(NBT_JOB_STATE));
-			syncGuardWeapon();
-		}
+		syncGuardWeapon();
 		if (tag.containsKey(NBT_INVENTORY)) {
 			inventory.loadFromNBT(tag.getCompound(NBT_INVENTORY));
 		}
@@ -976,10 +963,10 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			syncArmor();
 		}
 
-		workArea = readArea(tag, NBT_WORK_AREA);
-		restArea = readArea(tag, NBT_REST_AREA);
-		foodArea = readArea(tag, NBT_FOOD_AREA);
-		homeArea = readArea(tag, NBT_HOME_AREA);
+		workArea = PosNbt.readArea(tag, NBT_WORK_AREA);
+		restArea = PosNbt.readArea(tag, NBT_REST_AREA);
+		foodArea = PosNbt.readArea(tag, NBT_FOOD_AREA);
+		homeArea = PosNbt.readArea(tag, NBT_HOME_AREA);
 	}
 
 	// ------------------------------------------------------------------ stats & helpers
@@ -1352,54 +1339,5 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	 * with EmployeePathfinding.configure(...). See core/ai/pathfinding.
 	 * ------------------------------------------------------------------ */
 
-	/// Writes a zone area into the tag under the given key.
-	private void writeArea(CompoundTag tag, String key, Optional<PoscArea.Area2D> area) {
-		area.ifPresent(a -> {
-			CompoundTag zoneTag = new CompoundTag();
-			writePos(zoneTag, NBT_A, a.a());
-			writePos(zoneTag, NBT_B, a.b());
-			tag.putCompound(key, zoneTag);
-		});
-	}
-
-	/// Reads a zone area from the tag under the given key.
-	private Optional<PoscArea.Area2D> readArea(CompoundTag tag, String key) {
-		if (!tag.containsKey(key)) {
-			return Optional.empty();
-		}
-		CompoundTag zoneTag = tag.getCompound(key);
-		if (zoneTag == null) {
-			return Optional.empty();
-		}
-		Optional<TilePosc> a = readPos(zoneTag, NBT_A);
-		Optional<TilePosc> b = readPos(zoneTag, NBT_B);
-		if (a.isEmpty() || b.isEmpty()) {
-			return Optional.empty();
-		}
-		return Optional.of(new PoscArea.Area2D(a.get(), b.get()));
-	}
-
-	private void writePos(CompoundTag tag, String key, TilePosc pos) {
-		CompoundTag corner = new CompoundTag();
-		corner.putInt(NBT_X, pos.x());
-		corner.putInt(NBT_Y, pos.y());
-		corner.putInt(NBT_Z, pos.z());
-		tag.putCompound(key, corner);
-	}
-
-	private Optional<TilePosc> readPos(CompoundTag tag, String key) {
-		if (!tag.containsKey(key)) {
-			return Optional.empty();
-		}
-		CompoundTag corner = tag.getCompound(key);
-		if (corner == null) {
-			return Optional.empty();
-		}
-		return Optional.of(new TilePos(
-			corner.getInteger(NBT_X),
-			corner.getInteger(NBT_Y),
-			corner.getInteger(NBT_Z)
-		));
-	}
 
 }

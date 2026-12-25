@@ -2,6 +2,8 @@ package deus.paperwork.entity.employee;
 
 import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.core.clothing.HairStyle;
+import deus.paperwork.entity.employee.job.EmployeeJobState;
+import org.jetbrains.annotations.Nullable;
 
 /// What an employee remembers across a world reload. The record is the one
 /// owner of the saved encoding: callers hand it the current values to save,
@@ -10,6 +12,7 @@ public final class EmployeeRecord {
 
 	public static final String NBT_WOMAN = "Woman";
 	public static final String NBT_HAIR_STYLE = "HairStyle";
+	public static final String NBT_JOB_STATE = "JobState";
 
 	private final boolean woman;
 	private final HairStyle hairStyle;
@@ -27,19 +30,43 @@ public final class EmployeeRecord {
 		return hairStyle;
 	}
 
-	/// Writes the record into a save tag.
+	/// Writes the record into a save tag (appearance only).
 	public void saveTo(CompoundTag tag) {
-		tag.putBoolean(NBT_WOMAN, woman);
-		tag.putString(NBT_HAIR_STYLE, hairStyle.name());
+		saveTo(tag, null);
 	}
 
-	/// Reads a record from a save tag. Anything the tag does not carry (older
-	/// data) comes from {@code fallback}.
+	/// Writes the record into a save tag, and hands the job state its child
+	/// tag: this is the one place that knows how a job state is stored.
+	public void saveTo(CompoundTag tag, @Nullable EmployeeJobState jobState) {
+		tag.putBoolean(NBT_WOMAN, woman);
+		tag.putString(NBT_HAIR_STYLE, hairStyle.name());
+		if (jobState != null) {
+			CompoundTag stateTag = new CompoundTag();
+			jobState.saveToNBT(stateTag);
+			tag.putCompound(NBT_JOB_STATE, stateTag);
+		}
+	}
+
+	/// Reads a record from a save tag (appearance only). Anything the tag does
+	/// not carry (older data) comes from {@code fallback}.
 	public static EmployeeRecord loadFrom(CompoundTag tag, EmployeeRecord fallback) {
+		return loadFrom(tag, fallback, null);
+	}
+
+	/// Reads a record from a save tag and loads the job state from the same
+	/// tag when the data has one. Anything the tag does not carry (older data)
+	/// comes from {@code fallback}.
+	public static EmployeeRecord loadFrom(CompoundTag tag, EmployeeRecord fallback, @Nullable EmployeeJobState jobState) {
 		boolean woman = tag.containsKey(NBT_WOMAN) ? tag.getBoolean(NBT_WOMAN) : fallback.woman;
 		HairStyle style = fallback.hairStyle;
 		if (tag.containsKey(NBT_HAIR_STYLE)) {
 			style = parseHairStyle(tag.getString(NBT_HAIR_STYLE), fallback.hairStyle);
+		}
+		if (jobState != null && tag.containsKey(NBT_JOB_STATE)) {
+			CompoundTag stateTag = tag.getCompound(NBT_JOB_STATE);
+			if (stateTag != null) {
+				jobState.loadFromNBT(stateTag);
+			}
 		}
 		return new EmployeeRecord(woman, style);
 	}
