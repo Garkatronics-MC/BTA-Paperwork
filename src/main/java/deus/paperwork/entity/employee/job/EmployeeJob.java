@@ -27,6 +27,11 @@ import java.util.Optional;
 /// {@link EmployeeModelSpec} this interface returns.
 public interface EmployeeJob {
 
+	/// How close to the workplace counts as standing on the job (drives the
+	/// shared per-tick work recharge).
+	double WORK_NEAR_RANGE = 2.5;
+	double NEAR_WORK_RELIEF = 0.003;
+
 	/// Stable id of the job ("plain", "farmer"). Used in NBT and in synched data.
 	String id();
 
@@ -34,8 +39,17 @@ public interface EmployeeJob {
 	/// models (the bag of the farmer, ...) with the texture of each one.
 	///
 	/// Every employee shares the same base model, the same uniform and the same
-	/// hair; the job is what makes it look like its profession.
-	List<EmployeeAccessory> accessories();
+	/// hair; the job is what makes it look like its profession. Default: none.
+	default List<EmployeeAccessory> accessories() {
+		return List.of();
+	}
+
+	/// Whether this job works in a work area. Jobs with a workplace get the
+	/// shared recharge while standing on it and the NO_WORKPLACE alert when it
+	/// is missing. Default: no workplace.
+	default boolean hasWorkplace() {
+		return false;
+	}
 
 	/// The uniform this job wears, as the path of its texture. Jobs that do not
 	/// override it wear the default uniform of every employee.
@@ -44,8 +58,10 @@ public interface EmployeeJob {
 	}
 
 	/// Presentation data of this job's own models (bones to show/hide, poses).
-	/// Computed from the mob; the job keeps no state of its own.
-	EmployeeModelSpec modelSpec(MobEmployee mob);
+	/// Computed from the mob; the job keeps no state of its own. Default: none.
+	default EmployeeModelSpec modelSpec(MobEmployee mob) {
+		return EmployeeModelSpec.empty();
+	}
 
 	/// The brain of a mob with this job.
 	///
@@ -55,11 +71,25 @@ public interface EmployeeJob {
 	/// and the same reasoning applies to the agent.
 	Agent buildAgent(MobEmployee mob, EmployeeTraits traits, EmployeeStats stats, EmployeeStations stations);
 
-	/// The stations of the job: the base ones (food/rest) plus the job's own (workplace).
-	EmployeeStations stations(MobEmployee mob, EmployeeStations base);
+	/// The stations of the job: the base ones (food/rest) plus the job's own
+	/// (workplace). Default: the base ones, unchanged.
+	default EmployeeStations stations(MobEmployee mob, EmployeeStations base) {
+		return base;
+	}
 
 	/// Job specific recharge; applied AFTER the base one (food/rest).
-	void recharge(MobEmployee mob, EmployeeStats stats);
+	///
+	/// The shared rule: standing on your workplace pays the work deficit. Jobs
+	/// without a workplace have nothing to recharge here.
+	default void recharge(MobEmployee mob, EmployeeStats stats) {
+		if (!hasWorkplace() || mob == null) {
+			return;
+		}
+		Optional<PoscArea.Area2D> area = mob.workArea;
+		if (area.isPresent() && mob.near(area.get().center(), WORK_NEAR_RANGE)) {
+			stats.restoreWork(NEAR_WORK_RELIEF);
+		}
+	}
 
 	/// Job specific sensing, applied BEFORE the brain evaluates the world.
 	///
@@ -74,11 +104,17 @@ public interface EmployeeJob {
 	/// on the server, every tick.
 	///
 	/// The farmer gathers what is around it here; the plain employee has
-	/// nothing to do.
-	void work(MobEmployee mob);
+	/// nothing to do. Default: nothing.
+	default void work(MobEmployee mob) {}
 
-	/// Alert to show when the job's own station is missing; empty if the job has none.
-	Optional<EmployeeAlert> missingStationAlert(MobEmployee mob);
+	/// Alert to show when the job's own station is missing; empty if the job has
+	/// none. Default: a job with a workplace asks for it.
+	default Optional<EmployeeAlert> missingStationAlert(MobEmployee mob) {
+		if (hasWorkplace() && mob != null && mob.workArea.isEmpty()) {
+			return Optional.of(EmployeeAlert.NO_WORKPLACE);
+		}
+		return Optional.empty();
+	}
 
 	/// The item this job holds in the employee's hand, as the renderer draws it.
 	/// Default: nothing in hand.
@@ -110,13 +146,20 @@ public interface EmployeeJob {
 		return null;
 	}
 
-	/// Clears the job's own stations (firing the employee).
-	void clearStations(MobEmployee mob);
+	/// Clears the job's own stations (firing the employee). Default: clears the
+	/// work area of a job that has a workplace.
+	default void clearStations(MobEmployee mob) {
+		if (hasWorkplace() && mob != null) {
+			mob.workArea = Optional.empty();
+		}
+	}
 
 	/// Describes what is missing in the given work area for this job, or null
 	/// when the area has everything the job needs. Used for the per-minute
-	/// excuse messages.
-	String missingZoneItems(MobEmployee mob, PoscArea.Area2D workArea);
+	/// excuse messages. Default: nothing to check.
+	default String missingZoneItems(MobEmployee mob, PoscArea.Area2D workArea) {
+		return null;
+	}
 
 	/// Whether this job has real work available right now. While the employee
 	/// idles it keeps wandering, but as soon as this turns true the stroll is

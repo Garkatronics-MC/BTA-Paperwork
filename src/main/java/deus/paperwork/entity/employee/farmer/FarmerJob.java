@@ -62,6 +62,11 @@ public final class FarmerJob implements EmployeeJob {
 		return EmployeeJobs.FARMER_ID;
 	}
 
+	@Override
+	public boolean hasWorkplace() {
+		return true;
+	}
+
 	/// The farmer wears the farmer uniform.
 	@Override
 	public String uniformTexture() {
@@ -134,47 +139,11 @@ public final class FarmerJob implements EmployeeJob {
 
 	// ------------------------------------------------------------------ the stations
 
-	/// The stations of a farmer: the base ones already include workArea from the
-	/// mob; the farmer job just returns them as-is.
-	@Override
-	public EmployeeStations stations(MobEmployee mob, EmployeeStations base) {
-		return base;
-	}
-
-	/// Standing on the plot pays the work deficit: that keeps the work drive
-	/// alive so the plan continues until the plot is done.
-	@Override
-	public void recharge(MobEmployee mob, EmployeeStats stats) {
-		Optional<PoscArea.Area2D> area = mob.workArea;
-		if (area.isEmpty()) {
-			return;
-		}
-		if (mob.near(area.get().center(), WORK_NEAR_RANGE)) {
-			stats.restoreWork(NEAR_WORK_RELIEF);
-		}
-	}
-
-	/// A farmer without a plot has no workplace: that is its own alert.
-	@Override
-	public Optional<EmployeeAlert> missingStationAlert(MobEmployee mob) {
-		return mob.workArea.isEmpty()
-			? Optional.of(EmployeeAlert.NO_WORKPLACE)
-			: Optional.empty();
-	}
-
 	/// The farmer gathers: the wheat and the seeds on the floor around it, and
 	/// the seeds of the chests next to it.
 	@Override
 	public void work(MobEmployee mob) {
 		FarmerCollector.collect(mob);
-	}
-
-	/// Firing a farmer takes its plot away.
-	@Override
-	public void clearStations(MobEmployee mob) {
-		if (mob != null) {
-			mob.workArea = Optional.empty();
-		}
 	}
 
 	/// The work-area stick report of a plot: whether it has farmland.

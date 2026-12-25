@@ -43,32 +43,10 @@ public final class GuardJob implements EmployeeJob {
 		return EmployeeJobs.GUARD_ID;
 	}
 
-	/// El guardia no tiene accesorio de modelo todavía: lleva el aspecto base del empleado.
-	@Override
-	public List<EmployeeAccessory> accessories() {
-		return List.of();
-	}
-
-	/// El esqueleto base no tiene huesos extra, no hay nada que alternar.
-	@Override
-	public EmployeeModelSpec modelSpec(MobEmployee mob) {
-		return EmployeeModelSpec.empty();
-	}
-
 	@Override
 	public Agent buildAgent(MobEmployee mob, EmployeeTraits traits, EmployeeStats stats, EmployeeStations stations) {
 		return GuardAgent.build(mob, traits, stats, stations);
 	}
-
-	/// Las estaciones de un guardia son las base: no necesita zona de trabajo.
-	@Override
-	public EmployeeStations stations(MobEmployee mob, EmployeeStations base) {
-		return base;
-	}
-
-	/// El guardia no recarga nada especial: pelea donde esté.
-	@Override
-	public void recharge(MobEmployee mob, EmployeeStats stats) {}
 
 	/// Lee el mundo antes de que el cerebro evalúe:
 	/// <ul>
@@ -140,26 +118,6 @@ public final class GuardJob implements EmployeeJob {
 			senses.set(GuardAgent.GUARD_MODE_INPUT, 0.0);
 			senses.set(GuardAgent.GUARD_DIST_INPUT, GuardTargeting.NORMAL_KEEP_DISTANCE);
 		}
-	}
-
-	/// El ataque ocurre a través del cerebro; el hook per-tick no hace nada extra.
-	@Override
-	public void work(MobEmployee mob) {}
-
-	/// Un guardia es útil sin zona de trabajo: nunca pide una.
-	@Override
-	public Optional<EmployeeAlert> missingStationAlert(MobEmployee mob) {
-		return Optional.empty();
-	}
-
-	/// El guardia no tiene estación propia que limpiar (el mob limpia las zonas base).
-	@Override
-	public void clearStations(MobEmployee mob) {}
-
-	/// El guardia no necesita nada concreto en su zona de trabajo.
-	@Override
-	public String missingZoneItems(MobEmployee mob, PoscArea.Area2D workArea) {
-		return null;
 	}
 
 	/// Hay trabajo mientras el guardia tenga un objetivo hostil a quien perseguir.

@@ -51,6 +51,11 @@ public final class ChefJob implements EmployeeJob {
 		return EmployeeJobs.CHEF_ID;
 	}
 
+	@Override
+	public boolean hasWorkplace() {
+		return true;
+	}
+
 	/// The chef wears the hat: an accessory layer on top of the employee, with
 	/// the texture of the hat.
 	@Override
@@ -74,34 +79,6 @@ public final class ChefJob implements EmployeeJob {
 	@Override
 	public Agent buildAgent(MobEmployee mob, EmployeeTraits traits, EmployeeStats stats, EmployeeStations stations) {
 		return ChefAgent.build(mob, traits, stats, stations);
-	}
-
-	/// The stations of a chef: the base ones already include workArea from the
-	/// mob; the chef job just returns them as-is.
-	@Override
-	public EmployeeStations stations(MobEmployee mob, EmployeeStations base) {
-		return base;
-	}
-
-	/// Standing on the workplace pays the work deficit: that keeps the work drive
-	/// alive so the cook plan continues.
-	@Override
-	public void recharge(MobEmployee mob, EmployeeStats stats) {
-		Optional<PoscArea.Area2D> area = mob.workArea;
-		if (area.isEmpty()) {
-			return;
-		}
-		if (mob.near(area.get().center(), WORK_NEAR_RANGE)) {
-			stats.restoreWork(NEAR_WORK_RELIEF);
-		}
-	}
-
-	/// A chef without a workplace has no work station: that is its own alert.
-	@Override
-	public Optional<EmployeeAlert> missingStationAlert(MobEmployee mob) {
-		return mob.workArea.isEmpty()
-			? Optional.of(EmployeeAlert.NO_WORKPLACE)
-			: Optional.empty();
 	}
 
 	/// Firing a chef takes its workplace away.
@@ -178,11 +155,6 @@ public final class ChefJob implements EmployeeJob {
 		}
 		return sb.length() > 0 ? sb.toString() : null;
 	}
-
-	/// The chef does its work through the cook task driven by the GOAP brain;
-	/// there is nothing extra to do here on the per-tick work hook.
-	@Override
-	public void work(MobEmployee mob) {}
 
 	/// There is work when the chef carries something smeltable or a chest in
 	/// the kitchen holds it.
