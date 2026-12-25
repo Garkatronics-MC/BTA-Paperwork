@@ -60,7 +60,11 @@ public class MobPet extends MobAnimal {
 			double motionX = this.random.nextGaussian() * 0.02;
 			double motionY = this.random.nextGaussian() * 0.02;
 			double motionZ = this.random.nextGaussian() * 0.02;
-			// this.world.spawnParticle(s, this.x + (double)(this.random.nextFloat() * this.bbWidth * 2.0F) - (double)this.bbWidth, this.y + 0.5 + (double)(this.random.nextFloat() * this.bbHeight), this.z + (double)(this.random.nextFloat() * this.bbWidth * 2.0F) - (double)this.bbWidth, motionX, motionY, motionZ, 0);
+			this.world.spawnParticle(s,
+				this.x + (double)(this.random.nextFloat() * this.bbWidth * 2.0F) - (double)this.bbWidth,
+				this.y + 0.5 + (double)(this.random.nextFloat() * this.bbHeight),
+				this.z + (double)(this.random.nextFloat() * this.bbWidth * 2.0F) - (double)this.bbWidth,
+				motionX, motionY, motionZ, 0, false);
 		}
 
 	}
@@ -121,11 +125,10 @@ public class MobPet extends MobAnimal {
 
 					return true;
 				}
-			} else if(this.isTamed()) {
-				setSitting(!isSitting());
 			} else {
-				if (itemstack != null && Item.itemsList[itemstack.itemID] instanceof ItemFood) {
-					ItemFood itemfood = (ItemFood)Item.itemsList[itemstack.itemID];
+				// Tamed: favourite food heals when hurt; otherwise the click
+				// toggles sitting.
+				if (itemstack != null && Item.itemsList[itemstack.itemID] instanceof ItemFood itemfood) {
 					if (itemfood.getIsWolfsFavoriteMeat() && this.getHealth() < this.getMaxHealth()) {
 						if (player.getGamemode().hasBlockConsumption()) {
 							--itemstack.stackSize;
@@ -133,15 +136,13 @@ public class MobPet extends MobAnimal {
 								player.inventory.setItem(player.inventory.getCurrentSlot(), (ItemStack)null);
 							}
 						}
-
 						this.heal(itemfood.getHealAmount(itemstack));
 						return true;
 					}
 				}
-
+				setSitting(!isSitting());
 			}
-
-			return false;
+			return true;
 		}
 	}
 	private void setPathToOwnerOrTeleport(Entity owner, float distance) {
@@ -194,8 +195,8 @@ public class MobPet extends MobAnimal {
 		}
 
 		if (this.getTarget() == null) {
-			ItemStack heldItemSlot = closestPlayer.getHeldItem();
-			if (heldItemSlot == null || heldItemSlot.itemID <= 0) {
+			ItemStack heldItemSlot = closestPlayer == null ? null : closestPlayer.getHeldItem();
+			if (closestPlayer != null && (heldItemSlot == null || heldItemSlot.itemID <= 0)) {
 				List<EntityItem> triedItems = new ArrayList<>();
 
 				org.joml.primitives.AABBf searchBox = new org.joml.primitives.AABBf(
@@ -235,22 +236,18 @@ public class MobPet extends MobAnimal {
 	}
 
 	public void addAdditionalSaveData(@NotNull CompoundTag tag) {
-//		super.addAdditionalSaveData(tag);
-//		tag.putBoolean("Sitting", this.isSitting());
-//		CompoundTag armorTag;
-//		if (this.getHeldItem() != null) {
-//			armorTag = new CompoundTag();
-//			this.getHeldItem().writeToNBT(armorTag);
-//			tag.putCompound("HeldItem", armorTag);
-//		}
-//
-//
-//		UUIDHelper.writeToTag(tag, this.getOwner(), "OwnerUUID");
+		super.addAdditionalSaveData(tag);
+		tag.putBoolean("Sitting", this.isSitting());
+		tag.putBoolean("Tamed", this.isTamed());
+		UUIDHelper.writeToTag(tag, this.getOwner(), "OwnerUUID");
 	}
 
 	public void readAdditionalSaveData(@NotNull CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
 		this.setSitting(tag.getBoolean("Sitting"));
+		if (tag.containsKey("Tamed")) {
+			this.setTamed(tag.getBoolean("Tamed"));
+		}
 
 
 		String name;

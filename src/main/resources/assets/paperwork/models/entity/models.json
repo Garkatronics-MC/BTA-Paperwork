@@ -1,6 +1,7 @@
 {
   "model_paths": [
     "/assets/paperwork/models/entity/pigeon.geo.json",
+    "/assets/paperwork/models/entity/clippy.geo.json",
     "/assets/paperwork/models/entity/donut.geo.json",
     "/assets/paperwork/models/entity/paperplane.geo.json",
     "/assets/paperwork/models/entity/cardboard_box.geo.json",
@@ -20,6 +21,9 @@
   "renderers": {
     "paperwork:pigeon": {
       "main": "geometry.paperwork.pigeon"
+    },
+    "paperwork:clippy": {
+      "main": "geometry.paperwork.clippy"
     },
     "paperwork:donut": {
       "main": "geometry.paperwork.donut"
