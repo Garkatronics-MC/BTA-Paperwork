@@ -12,6 +12,7 @@
   ],
   "client": [
     "MobRendererPlayerMixin",
+    "PlayerLocalMixin",
     "WorldRendererMixin"
   ],
   "injectors": {

@@ -331,8 +331,8 @@ public class EntityCardboardBox extends Entity implements Container {
 					color = DyeColor.colorFromItemMeta(data.getInteger("Color"));
 					itemStack.consumeItem(player);
 				}
-			} else {
-				// ((IPaperworkDisplay) player).paperwork$displayCardboardBoxScreen(this);
+			} else if (player instanceof deus.paperwork.core.api.IPaperworkDisplay display) {
+				display.paperwork$displayCardboardBoxScreen(this);
 			}
 		}
 		return true;

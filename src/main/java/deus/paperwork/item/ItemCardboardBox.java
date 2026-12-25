@@ -24,6 +24,10 @@ public class ItemCardboardBox extends Item {
 
 	private final BoxSize boxSize;
 
+	public BoxSize getBoxSize() {
+		return boxSize;
+	}
+
 	public ItemCardboardBox(String translationKey, String namespaceId, int id, BoxSize boxSize) {
 		super(translationKey, namespaceId, id);
 		this.boxSize = boxSize;
