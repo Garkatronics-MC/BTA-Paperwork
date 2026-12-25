@@ -99,25 +99,23 @@ public class MobEmployeeRenderer extends MobRendererUniformedDecorated<MobEmploy
 		// visible, so the toggles of the job would be erased on every frame.
 		EmployeeModelApplier.apply(model, entity.job().modelSpec(entity));
 
-		// Make the hat accessory follow the employee's head so it moves with
-		// the head instead of staying stiffly in place. The toque model has a
-		// single bone named "toque"; if the accessory has one, copy the head
-		// rotation/position from the base model onto it.
-		syncHatToHead(model, entity);
+		// Make the bone the job names in its model spec follow the employee's
+		// head, so a hat moves with the head instead of staying stiffly in place.
+		syncHeadBone(model, entity.job().modelSpec(entity).headFollowBone());
 
 		return result;
 	}
 
 	/// Copies the head rotation/position of the base employee model onto the
-	/// "toque" bone of a hat accessory, so the hat follows the head.
+	/// named bone of the accessory, so a hat follows the head.
 	///
-	/// No-ops when the base model or the accessory have no such bone (e.g. the
-	/// farmer's bag), so this is safe for every job accessory.
-	private void syncHatToHead(StaticEntityModel hatModel, MobEmployee entity) {
-		if (hatModel == null) {
+	/// No-ops when the job names no bone or the accessory has no such bone
+	/// (e.g. the farmer's bag), so this is safe for every job accessory.
+	private void syncHeadBone(StaticEntityModel hatModel, @Nullable String boneName) {
+		if (hatModel == null || boneName == null) {
 			return;
 		}
-		BoneTransform hatBone = hatModel.getTransform("toque");
+		BoneTransform hatBone = hatModel.getTransform(boneName);
 		if (hatBone == null) {
 			return;
 		}

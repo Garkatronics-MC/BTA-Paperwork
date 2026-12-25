@@ -62,6 +62,12 @@ public final class FarmerJob implements EmployeeJob {
 		return EmployeeJobs.FARMER_ID;
 	}
 
+	/// The farmer wears the farmer uniform.
+	@Override
+	public String uniformTexture() {
+		return "/assets/paperwork/textures/entity/employee/uniforms/farmer.png";
+	}
+
 	/// The farmer carries its bag: an accessory layer on top of the employee,
 	/// with the wheat it has gathered on it.
 	@Override

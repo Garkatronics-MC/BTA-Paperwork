@@ -60,10 +60,17 @@ public final class ChefJob implements EmployeeJob {
 		return List.of(CHEF_HAT);
 	}
 
-	/// The base skeleton has no extra bones, so there is nothing to toggle.
+	/// The chef wears the chef uniform.
+	@Override
+	public String uniformTexture() {
+		return "/assets/paperwork/textures/entity/employee/uniforms/chef.png";
+	}
+
+	/// The base skeleton has no extra bones, so there is nothing to toggle;
+	/// the bone of the hat is the one that follows the head.
 	@Override
 	public EmployeeModelSpec modelSpec(MobEmployee mob) {
-		return EmployeeModelSpec.empty();
+		return new EmployeeModelSpec(List.of(), "toque");
 	}
 
 	@Override

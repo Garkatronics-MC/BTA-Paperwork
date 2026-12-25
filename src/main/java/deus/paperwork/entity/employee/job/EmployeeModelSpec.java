@@ -1,5 +1,7 @@
 package deus.paperwork.entity.employee.job;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 /// The presentation data of an employee's model: which bones are shown or
@@ -7,16 +9,21 @@ import java.util.List;
 ///
 /// It is pure data (no Minecraft classes), so the job can compute it on
 /// either side and the client-only applier can turn it into bone changes.
-public record EmployeeModelSpec(List<EmployeeBone> bones) {
+public record EmployeeModelSpec(List<EmployeeBone> bones, @Nullable String headFollowBone) {
 
 	/// Defensive copy: the spec owns an immutable list of bones.
 	public EmployeeModelSpec {
 		bones = List.copyOf(bones);
 	}
 
+	/// A spec with no bone that has to follow the head.
+	public EmployeeModelSpec(List<EmployeeBone> bones) {
+		this(bones, null);
+	}
+
 	/// Nothing to change: every bone of the skeleton stays as it is.
 	public static EmployeeModelSpec empty() {
-		return new EmployeeModelSpec(List.of());
+		return new EmployeeModelSpec(List.of(), null);
 	}
 
 	/// One bone of the skeleton.

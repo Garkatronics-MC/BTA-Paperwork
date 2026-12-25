@@ -35,6 +35,12 @@ public interface EmployeeJob {
 	/// hair; the job is what makes it look like its profession.
 	List<EmployeeAccessory> accessories();
 
+	/// The uniform this job wears, as the path of its texture. Jobs that do not
+	/// override it wear the default uniform of every employee.
+	default String uniformTexture() {
+		return "/assets/paperwork/textures/entity/employee/uniforms/default.png";
+	}
+
 	/// Presentation data of this job's own models (bones to show/hide, poses).
 	/// Computed from the mob; the job keeps no state of its own.
 	EmployeeModelSpec modelSpec(MobEmployee mob);

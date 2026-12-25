@@ -13,7 +13,6 @@ import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.enums.EmployeeEmotions;
 import deus.paperwork.entity.employee.enums.EmployeeStateIcons;
-import deus.paperwork.entity.employee.chef.ChefJob;
 import deus.paperwork.entity.employee.guard.GuardJob;
 import deus.paperwork.entity.employee.guard.GuardWeapon;
 import deus.paperwork.entity.employee.job.EmployeeJob;
@@ -224,10 +223,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			this.setHairStyle(styles[random.nextInt(styles.length)]);
 		}
 		applyHairStyle();
-
-		uniformPieces.put(UniformShape.SHIRT, new UniformPiece("/assets/paperwork/textures/entity/employee/uniforms/default.png"));
-		uniformPieces.put(UniformShape.HAT, new UniformPiece("/assets/paperwork/textures/entity/employee/uniforms/default.png"));
-		uniformPieces.put(UniformShape.PANTS, new UniformPiece("/assets/paperwork/textures/entity/employee/uniforms/default.png"));
+		applyUniformForJob(job());
 	}
 
 	@Override
@@ -281,21 +277,14 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		AgentResetter.reset(this);                        // the brain is rebuilt
 		this.jobState = newJob.createState();
 		this.workAvailabilityTicks = 0;                   // re-check with the new job
-		applyUniformForJob(newJob);                       // chef wears chef uniform, others default
+		applyUniformForJob(newJob);                       // each job names its own uniform
 		syncGuardWeapon();                                // a new state has no weapon
 	}
 
-	/// Updates the uniform textures to match the job: the chef wears the chef
-	/// uniform, the farmer wears the farmer uniform, every other job wears
-	/// the default one.
+	/// Updates the uniform textures to match the job: each job names its own
+	/// uniform, so the employee never switches on the job id.
 	private void applyUniformForJob(EmployeeJob job) {
-		String texture;
-		switch (job.id()) {
-			case ChefJob.CHEF_ID -> texture = "/assets/paperwork/textures/entity/employee/uniforms/chef.png";
-			case EmployeeJobs.FARMER_ID -> texture = "/assets/paperwork/textures/entity/employee/uniforms/farmer.png";
-			default -> texture = "/assets/paperwork/textures/entity/employee/uniforms/default.png";
-		}
-		UniformPiece piece = new UniformPiece(texture);
+		UniformPiece piece = new UniformPiece(job.uniformTexture());
 		uniformPieces.put(UniformShape.SHIRT, piece);
 		uniformPieces.put(UniformShape.HAT, piece);
 		uniformPieces.put(UniformShape.PANTS, piece);
