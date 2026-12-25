@@ -73,9 +73,7 @@ public class MobRendererPlayerMixin {
 		if (held == null || !(held.getItem() instanceof ItemPaperPlane)) {
 			return;
 		}
-		float swing = player.getSwingProgress(mc.timer.partialTicks);
-		float snap = MathHelper.sin(MathHelper.sqrt_float(swing) * (float) java.lang.Math.PI);
-		double raise = java.lang.Math.toRadians(60.0D + 20.0D * snap);
+		double raise = java.lang.Math.toRadians(-30.0D);
 		BoneTransform right = model.getTransform("rightArm");
 		if (right != null) {
 			right.rotZ = raise;

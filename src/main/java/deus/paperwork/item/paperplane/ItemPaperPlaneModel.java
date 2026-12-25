@@ -86,6 +86,7 @@ public class ItemPaperPlaneModel extends ItemModelStandard {
 			model.rotateX(-Math.toRadians(snap * 80.0F));
 			model.rotateY(Math.toRadians(-45.0F));
 			model.scale(-1.0F, 1.0F, 1.0F);
+			model.scale(0.55F, 0.55F, 0.55F);
 			this.render(tessellator, player, stack, DisplayPos.FIRST_PERSON_LEFT_HAND, true, 1, light, partialTick, true);
 		} else {
 			model.translate(-snap * 0.16F, arc * 0.08F, -snap * 0.32F);
@@ -95,6 +96,7 @@ public class ItemPaperPlaneModel extends ItemModelStandard {
 			model.rotateZ(-Math.toRadians(snap * 25.0F));
 			model.rotateX(-Math.toRadians(snap * 80.0F));
 			model.rotateY(Math.toRadians(-45.0F));
+			model.scale(0.55F, 0.55F, 0.55F);
 			this.render(tessellator, player, stack, DisplayPos.FIRST_PERSON_RIGHT_HAND, true, 1, light, partialTick, false);
 		}
 
@@ -125,8 +127,9 @@ public class ItemPaperPlaneModel extends ItemModelStandard {
 		}
 		// Same translation animation as the plane item so hand and plane move together.
 		model.translate(-snap * 0.16F, arc * 0.08F, -snap * 0.32F);
-		// Raised hand position (default empty-hand base is 0.64, -0.6, -0.72).
-		model.translate(0.84F, 0.10F - equip * 0.6F, -0.72F);
+		// Slightly raised hand position (default empty-hand base is 0.64, -0.6, -0.72);
+		// the arm bone rotation lifts the hand without bringing the whole arm on screen.
+		model.translate(0.69F, -0.45F - equip * 0.6F, -0.72F);
 		model.rotateY(Math.toRadians(45.0F));
 		model.translate(-1.0F, 3.6F, 3.5F);
 		model.rotateZ(Math.toRadians(120.0F));
