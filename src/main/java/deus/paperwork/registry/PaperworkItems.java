@@ -9,7 +9,9 @@ import deus.paperwork.item.RestAreaStick;
 import deus.paperwork.item.WorkAreaStick;
 import deus.paperwork.item.Stapler;
 import deus.paperwork.item.base.CustomLayerItem;
+import deus.paperwork.item.base.ItemCardboardTube;
 import deus.paperwork.item.base.ItemPencil;
+import deus.paperwork.item.base.ItemResource;
 import deus.paperwork.item.base.ItemSpawner;
 import deus.paperwork.item.base.PlaceableFood;
 import deus.paperwork.registry.PaperworkArmorMaterials;
@@ -26,7 +28,6 @@ import net.minecraft.core.enums.HumanArmorShape;
 import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemArmor;
 import net.minecraft.core.item.ItemStack;
-import net.minecraft.core.item.tool.ItemToolSword;
 import net.minecraft.core.util.helper.DyeColor;
 import turniplabs.halplibe.helper.ItemBuilder;
 import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryCategory;
@@ -84,12 +85,11 @@ public class PaperworkItems {
 //				(Block<? extends BlockLogicLayerBase>) PaperworkBlocks.BLOCK_NEWSPRINT_LAYER
 //			);
 //
-//			CARDBOARD = new CustomLayerItem(
-//				"cardboard",
-//				MOD_ID + ":item/cardboard",
-//				itemGoc("CARDBOARD"),
-//				(Block<? extends BlockLogicLayerBase>) PaperworkBlocks.BLOCK_CARDBOARD_LAYER
-//			);
+			CARDBOARD = new ItemResource(
+				"cardboard",
+				MOD_ID + ":item/cardboard",
+				itemGoc("CARDBOARD")
+			);
 
 			ARMOR_BOOTS_CARDBOARD = new ItemArmor<HumanArmorShape>(
 				"armor_boots_cardboard",
@@ -131,12 +131,12 @@ public class PaperworkItems {
 			CARDBOARD_BOX_MEDIUM = new ItemCardboardBox("cardboard_box_medium", MOD_ID + ":item/cardboard_box_medium", itemGoc("CARDBOARD_BOX_MEDIUM"), BoxSize.MEDIUM);
 			CARDBOARD_BOX_LARGE = new ItemCardboardBox("cardboard_box_large", MOD_ID + ":item/cardboard_box_large", itemGoc("CARDBOARD_BOX_LARGE"), BoxSize.LARGE);
 
-			CARDBOARD_TUBE = new ItemToolSword("cardboard_tube", MOD_ID + ":item/cardboard_tube", itemGoc("CARDBOARD_TUBE"), PaperworkToolMaterials.CARDBOARD);
+			CARDBOARD_TUBE = new ItemCardboardTube("cardboard_tube", MOD_ID + ":item/cardboard_tube", itemGoc("CARDBOARD_TUBE"), PaperworkToolMaterials.CARDBOARD);
 
 			LETTER = new ItemBuilder(MOD_ID).setStackSize(1).build(new ItemLetter("letter", MOD_ID + ":item/letter/letter", itemGoc("LETTER")));
 			CLOSED_LETTER = new ItemBuilder(MOD_ID).setStackSize(1).build(new ItemClosedLetter("closed_letter", MOD_ID + ":item/letter/closed_letter", itemGoc("CLOSED_LETTER")));
 			STEPLER = new ItemBuilder(MOD_ID).setStackSize(1).build(new Stapler("stapler", MOD_ID + ":item/stapler", itemGoc("STEPLER")));
-			IRON_NUGGET = new Item("iron_nugget", MOD_ID + ":item/iron_nugget", itemGoc("IRON_NUGGET"));
+			IRON_NUGGET = new ItemResource("iron_nugget", MOD_ID + ":item/iron_nugget", itemGoc("IRON_NUGGET"));
 			PENCIL = new ItemPencil("pencil", MOD_ID + ":item/pencil/default", itemGoc("PENCIL"));
 
 			FOOD_DONUT = new ItemFoodFactory<>(PlaceableFood.class, "donut", MOD_ID + ":item/donut", itemGoc("FOOD_DONUT"))
@@ -172,7 +172,7 @@ public class PaperworkItems {
 			.setCustomSupplier(PaperworkItems::coloredPaperPlanes);
 		CreativeInventoryRegistry.INSTANCE.register(PAPERPLANE, paperPlanePlacement);
 		creative(CreativeInventoryCategory.MISCELLANEOUS,
-			BIG_PAPERPLANE, CARDBOARD_BOX_REGULAR, CARDBOARD_BOX_SMALL, CARDBOARD_BOX_MEDIUM,
+			BIG_PAPERPLANE, CARDBOARD, CARDBOARD_BOX_REGULAR, CARDBOARD_BOX_SMALL, CARDBOARD_BOX_MEDIUM,
 			CARDBOARD_BOX_LARGE, CARDBOARD_TUBE, LETTER, CLOSED_LETTER, STEPLER, IRON_NUGGET, PENCIL,
 			OFFICE_CHAIR, JOB_STICK, WORK_AREA_STICK, REST_AREA_STICK, HOME_AREA_STICK, FOOD_AREA_STICK);
 		creative(CreativeInventoryCategory.FOOD, FOOD_DONUT, FOOD_COFFE_MUG);

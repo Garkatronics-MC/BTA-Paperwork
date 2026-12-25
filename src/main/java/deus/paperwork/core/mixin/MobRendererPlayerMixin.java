@@ -73,7 +73,8 @@ public class MobRendererPlayerMixin {
 		if (held == null || !(held.getItem() instanceof ItemPaperPlane)) {
 			return;
 		}
-		double raise = java.lang.Math.toRadians(-30.0D);
+		// Dragonfly applies bone rotZ with the opposite sign to JOML.
+		double raise = java.lang.Math.toRadians(30.0D);
 		BoneTransform right = model.getTransform("rightArm");
 		if (right != null) {
 			right.rotZ = raise;
