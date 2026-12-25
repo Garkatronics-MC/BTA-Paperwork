@@ -58,6 +58,8 @@ public class EntityPaperPlane extends Entity {
 	private static final float MAX_STEEP_PITCH_DEGREES = 90.0F;
 	private static final float STEEP_AIM_START_DEGREES = 30.0F;
 	private static final float STEEP_AIM_FULL_DEGREES = 60.0F;
+	/// Shared impact threshold for both horizontal and vertical speed.
+	public static final double BREAK_SPEED_THRESHOLD = 0.06D;
 	private final int maxTimeUnderRain = 200;
 	private int currentTimeUnderRain = 0;
 	public WetState wetState = WetState.DRY;
@@ -101,6 +103,12 @@ public class EntityPaperPlane extends Entity {
 	/// Horizontal launch multiplier for a throw made while sprinting.
 	public static float runningLaunchBonus() {
 		return (float) RUNNING_LAUNCH_BONUS;
+	}
+
+	/// Whether an impact at the given velocity is fast enough to break the plane.
+	/// Both horizontal and vertical speed use the same lowered threshold.
+	public static boolean hasBreakImpactSpeed(double xd, double yd, double zd) {
+		return Math.hypot(xd, zd) > BREAK_SPEED_THRESHOLD || Math.abs(yd) > BREAK_SPEED_THRESHOLD;
 	}
 
 	@Override
@@ -180,26 +188,31 @@ public class EntityPaperPlane extends Entity {
 			double gravity = runningThrow ? currentGravity * RUNNING_GRAVITY_FACTOR : currentGravity;
 			this.yd -= gravity;
 
-			this.move(this.xd, this.yd, this.zd);
+			// move() stops velocity on collision, so keep the impact speed beforehand.
+			double impactXd = this.xd;
+			double impactYd = this.yd;
+			double impactZd = this.zd;
+			this.move(impactXd, impactYd, impactZd);
+			this.checkBlockImpactBreak(impactXd, impactYd, impactZd);
 
 			this.xd *= friction;
 			this.yd *= friction;
 			this.zd *= friction;
-
-			if (Math.hypot(this.xd, this.zd) > 0.1) {
-				int blockX = MathHelper.floor(this.x);
-				int blockY = MathHelper.floor(this.y);
-				int blockZ = MathHelper.floor(this.z);
-				if (this.world.getBlockId(blockX, blockY, blockZ) != 0) {
-					this.hurt(null, 5, DamageType.COMBAT);
-				}
-			}
 		}
 		if (!this.world.isClientSide) {
 			this.updatePitch();
 		}
 		this.renderPitchO = this.renderPitch;
 		this.renderPitch = this.getPitchDegrees();
+	}
+
+	/// Breaks the plane when it hits a block fast enough, horizontally or
+	/// vertically. Subclasses can defer particular impacts (e.g. a big plane
+	/// landing with its rider).
+	protected void checkBlockImpactBreak(double impactXd, double impactYd, double impactZd) {
+		if (this.collision && hasBreakImpactSpeed(impactXd, impactYd, impactZd)) {
+			this.hurt(null, 5, DamageType.COMBAT);
+		}
 	}
 
 	/// Tilts the plane toward where it is going: nose up while it climbs, nose

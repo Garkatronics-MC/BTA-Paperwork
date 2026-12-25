@@ -106,6 +106,16 @@ class EntityPaperPlaneTest {
 	}
 
 	@Test
+	void impactSpeedChecksBothAxesWithTheLoweredThreshold() {
+		assertTrue(EntityPaperPlane.hasBreakImpactSpeed(0.07, 0.0, 0.0), "fast horizontal impact breaks");
+		assertTrue(EntityPaperPlane.hasBreakImpactSpeed(0.0, -0.07, 0.0), "fast vertical impact breaks");
+		assertTrue(EntityPaperPlane.hasBreakImpactSpeed(0.0, 0.0, 0.07), "fast z impact breaks");
+
+		assertTrue(!EntityPaperPlane.hasBreakImpactSpeed(0.05, 0.0, 0.0), "slow horizontal impact does not break");
+		assertTrue(!EntityPaperPlane.hasBreakImpactSpeed(0.0, -0.05, 0.0), "slow vertical impact does not break");
+	}
+
+	@Test
 	void aStraightUpThrowPointsVerticalAndFallsNoseDown() {
 		TestWorld world = new TestWorld();
 		EntityPaperPlane plane = new EntityPaperPlane(world);

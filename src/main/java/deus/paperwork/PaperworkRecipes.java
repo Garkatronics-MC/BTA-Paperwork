@@ -1,5 +1,6 @@
 package deus.paperwork;
 
+import deus.paperwork.entity.paperplane.EntityPaperPlane;
 import deus.paperwork.registry.PaperworkItems;
 import net.minecraft.core.block.Blocks;
 import net.minecraft.core.data.registry.Registries;
@@ -69,6 +70,20 @@ public class PaperworkRecipes implements RecipeEntrypoint {
 			.setShape("p p", " p ", "   ")
 			.addInput('p', Items.PAPER)
 			.create("big_paperplane", PaperworkItems.BIG_PAPERPLANE.getDefaultStack());
+
+		for (DyeColor color : DyeColor.itemOrderedColors()) {
+			RecipeBuilder.Shapeless(MOD_ID)
+				.addInput(PaperworkItems.PAPERPLANE)
+				.addInput(Items.DYE, color.itemMeta)
+				.create("paperplane_" + color.colorID,
+					EntityPaperPlane.planeStack(PaperworkItems.PAPERPLANE, color));
+
+			RecipeBuilder.Shapeless(MOD_ID)
+				.addInput(PaperworkItems.BIG_PAPERPLANE)
+				.addInput(Items.DYE, color.itemMeta)
+				.create("big_paperplane_" + color.colorID,
+					EntityPaperPlane.planeStack(PaperworkItems.BIG_PAPERPLANE, color));
+		}
 
 		RecipeBuilder.Shaped(MOD_ID)
 			.setShape("p  ", " p ", "  p")
