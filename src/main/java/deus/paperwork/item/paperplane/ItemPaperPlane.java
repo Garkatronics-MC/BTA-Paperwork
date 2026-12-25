@@ -24,26 +24,28 @@ public class ItemPaperPlane extends ItemColored {
 
 	@Override
 	public @Nullable ItemStack onUse(@NotNull ItemStack selfStack, @NotNull World world, @NotNull Player player) {
-		EntityPaperPlane paperPlane = new EntityPaperPlane(world);
-		world.playSoundAtEntity(null, player, MOD_ID+":material.paper.soft",  1.0F, 1.0f);
+		if (!world.isClientSide) {
+			EntityPaperPlane paperPlane = new EntityPaperPlane(world);
+			world.playSoundAtEntity(null, player, MOD_ID + ":material.paper.soft", 1.0F, 1.0f);
 
-		DyeColor newColor = ItemPaintBrush.getColor(selfStack);
-		paperPlane.setColor(newColor);
-		paperPlane.spawnInit();
+			DyeColor newColor = ItemPaintBrush.getColor(selfStack);
+			paperPlane.setColor(newColor);
+			paperPlane.spawnInit();
 
-		// Throw it
-		float yaw = player.yRot * 0.017453292F;
-		float pitch = player.xRot * 0.017453292F;
-		float speed = 0.95F;
+			// Throw it
+			float yaw = player.yRot * 0.017453292F;
+			float pitch = player.xRot * 0.017453292F;
+			float speed = 0.95F;
 
-		paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
+			paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
 
-		paperPlane.xd = -MathHelper.sin(yaw) * MathHelper.cos(pitch) * speed;
-		paperPlane.yd = -MathHelper.sin(pitch) * (speed/1.5);
-		paperPlane.zd = MathHelper.cos(yaw) * MathHelper.cos(pitch) * speed;
+			paperPlane.xd = -MathHelper.sin(yaw) * MathHelper.cos(pitch) * speed;
+			paperPlane.yd = -MathHelper.sin(pitch) * (speed / 1.5);
+			paperPlane.zd = MathHelper.cos(yaw) * MathHelper.cos(pitch) * speed;
 
-		world.entityJoinedWorld(paperPlane);
-		selfStack.consumeItem(player);
+			world.entityJoinedWorld(paperPlane);
+			selfStack.consumeItem(player);
+		}
 		return super.onUse(selfStack, world, player);
 	}
 }

@@ -8,6 +8,7 @@ import net.minecraft.core.block.Blocks;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.player.gamemode.Gamemodes;
+import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.util.helper.DyeColor;
 import net.minecraft.core.util.helper.MathHelper;
@@ -47,7 +48,8 @@ public class EntityPaperPlane extends Entity {
 		}
 	}
 
-	private DyeColor color = DyeColor.WHITE;
+	/// The synced colour of the plane: the DyeColor item metadata, or -1 for none.
+	private static final int DATA_COLOR = 2;
 	private static final int DATA_WET_STATE = 1;
 	private final int maxTimeUnderRain = 200;
 	private int currentTimeUnderRain = 0;
@@ -64,6 +66,14 @@ public class EntityPaperPlane extends Entity {
 	@Override
 	protected void defineSynchedData() {
 		this.entityData.define(DATA_WET_STATE, currentTimeUnderRain, Integer.class);
+		this.entityData.define(DATA_COLOR, (byte) DyeColor.WHITE.itemMeta, Byte.class);
+	}
+
+	/// The texture of a plane of the given colour: one file per colour, with
+	/// the default plane texture when there is no colour.
+	public static String texturePath(@org.jetbrains.annotations.Nullable DyeColor color) {
+		String file = color == null ? "paperplane" : color.colorID;
+		return "/assets/paperwork/textures/entity/paperplane/" + file + ".png";
 	}
 
 
@@ -86,6 +96,12 @@ public class EntityPaperPlane extends Entity {
 					currentGravity = WET_GRAVITY;
 					break;
 			}
+		} else if (wetState != WetState.DRY || currentTimeUnderRain != 0) {
+			// Out of the rain (or the rain stopped): the plane dries up.
+			wetState = WetState.DRY;
+			currentTimeUnderRain = 0;
+			currentGravity = DEFAULT_GRAVITY;
+			this.entityData.set(DATA_WET_STATE, wetState.atUnderRainTime);
 		}
 	}
 
@@ -156,11 +172,20 @@ public class EntityPaperPlane extends Entity {
 		this.wetState = WetState.get(currentTimeUnderRain);
 		this.entityData.set(DATA_WET_STATE, wetState.atUnderRainTime);
 		this.currentGravity = (wetState == WetState.DRY) ? DEFAULT_GRAVITY : WET_GRAVITY;
+		if (compoundTag.containsKey("Color")) {
+			setColor(DyeColor.colorFromItemMeta(compoundTag.getInteger("Color")));
+		} else {
+			setColor(DyeColor.WHITE);
+		}
 	}
 
 	@Override
 	public void addAdditionalSaveData(@NotNull CompoundTag compoundTag) {
 		compoundTag.putInt("CurrentTimeUnderRain", this.currentTimeUnderRain);
+		DyeColor color = getColor();
+		if (color != null) {
+			compoundTag.putInt("Color", color.itemMeta);
+		}
 	}
 
 	@Override
@@ -186,7 +211,27 @@ public class EntityPaperPlane extends Entity {
 	}
 
 	protected void dropOnHurt() {
-		this.dropItem(PaperworkItems.PAPERPLANE.id, 1, 0.0F);
+		this.dropItem(droppedPlane(), 0.0F);
+	}
+
+	/// The plane item this entity drops, with its colour stored in the item data.
+	protected ItemStack droppedPlane() {
+		return planeStack(PaperworkItems.PAPERPLANE, getColor());
+	}
+
+	/// A plane item with the given colour stored in its item data (the same
+	/// Color key the paint brush uses).
+	public static ItemStack planeStack(net.minecraft.core.item.Item item, @org.jetbrains.annotations.Nullable DyeColor color) {
+		ItemStack stack = new ItemStack(item, 1);
+		if (color != null) {
+			CompoundTag data = stack.getData();
+			if (data == null) {
+				data = new CompoundTag();
+			}
+			data.putInt("Color", color.itemMeta);
+			stack.setData(data);
+		}
+		return stack;
 	}
 
 	@Override
@@ -197,11 +242,12 @@ public class EntityPaperPlane extends Entity {
 		return WetState.get(this.entityData.getInt(DATA_WET_STATE));
 	}
 
-	public void setColor(DyeColor color) {
-		this.color = color;
+	public void setColor(@org.jetbrains.annotations.Nullable DyeColor color) {
+		this.entityData.set(DATA_COLOR, (byte) (color == null ? -1 : color.itemMeta));
 	}
 
-	public DyeColor getColor() {
-		return color;
+	public @org.jetbrains.annotations.Nullable DyeColor getColor() {
+		byte raw = this.entityData.getByte(DATA_COLOR);
+		return raw < 0 ? null : DyeColor.colorFromItemMeta(raw);
 	}
 }

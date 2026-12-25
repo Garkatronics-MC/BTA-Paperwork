@@ -23,34 +23,31 @@ public class ItemBigPaperPlane extends ItemColored {
 
 	@Override
 	public @Nullable ItemStack onUse(@NotNull ItemStack selfStack, @NotNull World world, @NotNull Player player) {
-		EntityBigPaperPlane paperPlane = new EntityBigPaperPlane(world);
-		world.playSoundAtEntity(null, player, MOD_ID+":material.paper.soft",  1.0F, 1.0f);
-
-		DyeColor newColor = ItemPaintBrush.getColor(selfStack);
-
-		paperPlane.setColor(newColor);
-
-		paperPlane.spawnInit();
-
-		// Throw it
-		float yaw = player.yRot * 0.017453292F;
-		float pitch = player.xRot * 0.017453292F;
-		float speed = 1.25F;
-
-		paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
-
-
-		paperPlane.xd = -MathHelper.sin(yaw) * MathHelper.cos(pitch) * speed;
-		paperPlane.yd = -MathHelper.sin(pitch) * (speed/1.5);
-		paperPlane.zd = MathHelper.cos(yaw) * MathHelper.cos(pitch) * speed;
-
-		world.entityJoinedWorld(paperPlane);
-		selfStack.consumeItem(player);
-
 		if (!world.isClientSide) {
+			EntityBigPaperPlane paperPlane = new EntityBigPaperPlane(world);
+			world.playSoundAtEntity(null, player, MOD_ID + ":material.paper.soft", 1.0F, 1.0f);
+
+			DyeColor newColor = ItemPaintBrush.getColor(selfStack);
+			paperPlane.setColor(newColor);
+			paperPlane.spawnInit();
+
+			// Throw it
+			float yaw = player.yRot * 0.017453292F;
+			float pitch = player.xRot * 0.017453292F;
+			float speed = 1.25F;
+
+			paperPlane.moveTo(player.x, player.y, player.z, player.yRot, 0);
+
+			paperPlane.xd = -MathHelper.sin(yaw) * MathHelper.cos(pitch) * speed;
+			paperPlane.yd = -MathHelper.sin(pitch) * (speed / 1.5);
+			paperPlane.zd = MathHelper.cos(yaw) * MathHelper.cos(pitch) * speed;
+
+			world.entityJoinedWorld(paperPlane);
+			selfStack.consumeItem(player);
 			player.startRiding(paperPlane);
 		}
-
-		return super.onUseItem(selfStack, world, player);
+		// Item.onUseItem is final and dispatches back to onUse: calling it here
+		// would recurse forever. The stack itself is the result of using it.
+		return selfStack;
 	}
 }

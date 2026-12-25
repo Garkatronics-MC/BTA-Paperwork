@@ -3,14 +3,17 @@ package deus.paperwork.entity.big_paperplane;
 import deus.paperwork.entity.paperplane.EntityPaperPlane;
 import deus.paperwork.registry.PaperworkItems;
 import deus.utils.annotations.RegisterEntity;
+import deus.utils.annotations.RegisterEntityRenderer;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
+import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.world.World;
 import org.jetbrains.annotations.NotNull;
 
 import static deus.paperwork.Paperwork.MOD_ID;
 
+@RegisterEntityRenderer(renderer = BigPaperPlaneRenderer.class)
 @RegisterEntity(id = "entity_big_paperplane", name = "entity_big_paperplane")
 public class EntityBigPaperPlane extends EntityPaperPlane {
 
@@ -60,14 +63,16 @@ public class EntityBigPaperPlane extends EntityPaperPlane {
 	}
 
 	@Override
-	protected void dropOnHurt() {
-		this.dropItem(PaperworkItems.BIG_PAPERPLANE.id, 1, 0.0F);
+	protected ItemStack droppedPlane() {
+		return planeStack(PaperworkItems.BIG_PAPERPLANE, getColor());
 	}
 
 	@Override
 	public Entity ejectRider() {
 		Entity entity = this.passenger;
-		entity.fallDistance = 0;
+		if (entity != null) {
+			entity.fallDistance = 0;
+		}
 		return super.ejectRider();
 	}
 }
