@@ -1,5 +1,6 @@
 package deus.paperwork.entity.base;
 
+import com.mojang.nbt.tags.CompoundTag;
 import net.minecraft.core.Global;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.SkinVariantList;
@@ -14,14 +15,31 @@ public abstract class TexturedEntity extends Entity {
 
 	public TexturedEntity(@Nullable World world) {
 		super(world);
-		int variant = this.random.nextInt(4);
-		this.entityData.define(1, (byte)variant, Byte.class);
+		int variant = this.random.nextInt(variantCount());
+		this.entityData.define(1, (byte) variant, Byte.class);
 		this.setSkinVariant(variant);
+	}
+
+	/// How many skins the entity has; the constructor rolls a variant in this range.
+	protected int variantCount() {
+		return 4;
 	}
 
 	public String getEntityTexture() {
 		String basePath = String.format("/assets/%s/textures/entity/%s/", this.textureIdentifier.namespace(), this.textureIdentifier.value());
-		return basePath + this.getTextureReference() + "1.png";
+		return basePath + this.getTextureReference() + ".png";
+	}
+
+	@Override
+	public void addAdditionalSaveData(@NotNull CompoundTag tag) {
+		tag.putInt("SkinVariant", this.getSkinVariant());
+	}
+
+	@Override
+	public void readAdditionalSaveData(@NotNull CompoundTag tag) {
+		if (tag.containsKey("SkinVariant")) {
+			this.setSkinVariant(tag.getInteger("SkinVariant"));
+		}
 	}
 
 	public String getTextureReference() {

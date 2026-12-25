@@ -49,7 +49,7 @@ public class MobPigeon extends MobAnimal {
 		this.setSize(0.6F, 0.5F); // Smaller size for a pigeon
 		this.moveSpeed = 1.0F; // Slightly faster than walking
 		this.mobDrops.add(new WeightedRandomLootObject(Items.FEATHER_CHICKEN.getDefaultStack(), 0, 2));
-		this.textureIdentifier = NamespaceID.getPermanent(MOD_ID, "pigeon");
+		this.setTextureIdentifier("paperwork", "pigeon");
 
 
 	}
@@ -164,6 +164,9 @@ public class MobPigeon extends MobAnimal {
 			this.setDelivering(true);
 			playerItem.consumeItem(player);
 			CompoundTag tag = this.itemStack.getData();
+			if (tag == null) {
+				tag = new CompoundTag();
+			}
 			this.tox = tag.containsKey("tox") ? tag.getInteger("tox") : 0;
 			this.toy = tag.containsKey("toy") ? tag.getInteger("toy") : 0;
 			this.toz = tag.containsKey("toz") ? tag.getInteger("toz") : 0;
