@@ -15,6 +15,8 @@ import net.minecraft.core.util.helper.Side;
 import net.minecraft.core.world.World;
 import net.minecraft.core.world.pos.TilePos;
 import net.minecraft.core.world.pos.TilePosc;
+
+import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,8 +55,7 @@ abstract class AreaStick extends Item {
 	/// Name used in log messages.
 	protected abstract String logName();
 
-	protected TilePosc pointA = null;
-	protected TilePosc pointB = null;
+	protected final AreaCorners corners = new AreaCorners();
 
 	protected AreaStick(@NotNull String translationKey, @NotNull String namespaceId, int id) {
 		super(translationKey, namespaceId, id);
@@ -76,16 +77,15 @@ abstract class AreaStick extends Item {
 		}
 
 		if (player.isSneaking()) {
-			pointB = pos;
+			corners.markB(player.uuid, pos);
 			Brainless.LOGGER.info("[{}] Point B set: {}", logName(), pos);
 			say(player, TextFormatting.Base.YELLOW, logName() + ": point B set " + fmt(pos) + ".");
-			if (pointA != null) {
-				Brainless.LOGGER.info("[{}] Area ready: {} -> {}", logName(), pointA, pointB);
+			corners.area(player.uuid).ifPresent(area -> {
+				Brainless.LOGGER.info("[{}] Area ready: {} -> {}", logName(), area.a(), area.b());
 				say(player, TextFormatting.Base.GREEN, logName() + " area ready — right-click an employee to assign it.");
-			}
+			});
 		} else {
-			pointA = pos;
-			pointB = null;
+			corners.markA(player.uuid, pos);
 			Brainless.LOGGER.info("[{}] Point A set: {}", logName(), pos);
 			say(player, TextFormatting.Base.YELLOW, logName() + ": point A set " + fmt(pos)
 				+ " — sneak+click the second block to finish the area.");
@@ -97,7 +97,8 @@ abstract class AreaStick extends Item {
 	public boolean useOnEntity(@NotNull ItemStack selfStack, @NotNull Player player, @NotNull Mob mob) {
 		if (!(mob instanceof MobEmployee employee)) return false;
 
-		if (pointA == null || pointB == null) {
+		Optional<PoscArea.Area2D> marked = corners.area(player.uuid);
+		if (marked.isEmpty()) {
 			Brainless.LOGGER.info("[{}] Area incomplete — set both points first", logName());
 			if (!player.world.isClientSide) {
 				say(player, TextFormatting.Base.YELLOW, logName() + " area incomplete — set both corners first (click A, sneak+click B).");
@@ -111,14 +112,13 @@ abstract class AreaStick extends Item {
 			if (!player.world.isClientSide) {
 				say(player, TextFormatting.Base.RED, invalid);
 			}
-			pointA = null;
-			pointB = null;
+			corners.clear(player.uuid);
 			return true;
 		}
 
-		PoscArea.Area2D area = new PoscArea.Area2D(pointA, pointB);
+		PoscArea.Area2D area = marked.get();
 		assignArea(employee, area);
-		Brainless.LOGGER.info("[{}] Area assigned: {} -> {}", logName(), pointA, pointB);
+		Brainless.LOGGER.info("[{}] Area assigned: {} -> {}", logName(), area.a(), area.b());
 		if (!player.world.isClientSide) {
 			say(player, TextFormatting.Base.GREEN, assignedMessage(area));
 			String report = areaReport(employee, area);
@@ -127,8 +127,7 @@ abstract class AreaStick extends Item {
 			}
 		}
 
-		pointA = null;
-		pointB = null;
+		corners.clear(player.uuid);
 		return true;
 	}
 

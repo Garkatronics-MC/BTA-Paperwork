@@ -15,6 +15,8 @@ import net.minecraft.core.util.helper.Side;
 import net.minecraft.core.world.World;
 import net.minecraft.core.world.pos.TilePosc;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Optional;
 import org.jetbrains.annotations.Nullable;
 
 /// Right-click a block to mark point A, sneak+right-click another block to
@@ -69,7 +71,8 @@ public class HomeAreaStick extends AreaStick {
 	public boolean useOnEntity(@NotNull ItemStack selfStack, @NotNull Player player, @NotNull Mob mob) {
 		if (!(mob instanceof MobEmployee employee)) return false;
 
-		if (pointA == null || pointB == null) {
+		Optional<PoscArea.Area2D> marked = corners.area(player.uuid);
+		if (marked.isEmpty()) {
 			Brainless.LOGGER.info("[{}] Area incomplete — set both points first", logName());
 			if (!player.world.isClientSide) {
 				say(player, TextFormatting.Base.YELLOW, logName() + " area incomplete — set both corners first (click A, sneak+click B).");
@@ -77,7 +80,7 @@ public class HomeAreaStick extends AreaStick {
 			return false;
 		}
 
-		PoscArea.Area2D area = new PoscArea.Area2D(pointA, pointB);
+		PoscArea.Area2D area = marked.get();
 
 		// Home zone must contain a bed.
 		boolean hasBed = MobWorldAccess.getBlocksInArea3D(area).stream()
@@ -86,8 +89,7 @@ public class HomeAreaStick extends AreaStick {
 			if (!player.world.isClientSide) {
 				say(player, TextFormatting.Base.RED, "[Employee] Home zone must contain a bed.");
 			}
-			pointA = null;
-			pointB = null;
+			corners.clear(player.uuid);
 			return true;
 		}
 
@@ -97,13 +99,12 @@ public class HomeAreaStick extends AreaStick {
 			if (!player.world.isClientSide) {
 				say(player, TextFormatting.Base.RED, invalid);
 			}
-			pointA = null;
-			pointB = null;
+			corners.clear(player.uuid);
 			return true;
 		}
 
 		assignArea(employee, area);
-		Brainless.LOGGER.info("[{}] Area assigned: {} -> {}", logName(), pointA, pointB);
+		Brainless.LOGGER.info("[{}] Area assigned: {} -> {}", logName(), area.a(), area.b());
 		if (!player.world.isClientSide) {
 			say(player, TextFormatting.Base.GREEN, assignedMessage(area));
 			String report = areaReport(employee, area);
@@ -112,8 +113,7 @@ public class HomeAreaStick extends AreaStick {
 			}
 		}
 
-		pointA = null;
-		pointB = null;
+		corners.clear(player.uuid);
 		return true;
 	}
 }
