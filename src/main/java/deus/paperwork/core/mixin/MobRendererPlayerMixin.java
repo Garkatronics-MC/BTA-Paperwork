@@ -39,7 +39,7 @@ public class MobRendererPlayerMixin {
 		Matrix4f local = new Matrix4f(model).setTranslation(0.0F, 0.0F, 0.0F);
 
 		float planeYaw = (float) Math.toRadians(-plane.yRot);
-		float planePitch = (float) Math.toRadians(-plane.getPitchDegrees());
+		float planePitch = (float) Math.toRadians(-plane.getRenderPitchDegrees(partialTick));
 		// Rotate the whole rider model around the plane's lateral axis: RY(yaw) * RX(pitch) * RY(-yaw).
 		Matrix4f tilted = new Matrix4f()
 			.rotateY(planeYaw)

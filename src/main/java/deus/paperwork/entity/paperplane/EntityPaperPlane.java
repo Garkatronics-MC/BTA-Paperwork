@@ -70,6 +70,8 @@ public class EntityPaperPlane extends Entity {
 	/// 0 for a forward throw (keeps the slight ±20° tilt), 1 for a steep/vertical
 	/// throw whose nose follows the trajectory all the way up/down.
 	private float steepAim = 0.0F;
+	private float renderPitch = 0.0F;
+	private float renderPitchO = 0.0F;
 
 	public EntityPaperPlane(World world) {
 		super(world);
@@ -196,6 +198,8 @@ public class EntityPaperPlane extends Entity {
 		if (!this.world.isClientSide) {
 			this.updatePitch();
 		}
+		this.renderPitchO = this.renderPitch;
+		this.renderPitch = this.getPitchDegrees();
 	}
 
 	/// Tilts the plane toward where it is going: nose up while it climbs, nose
@@ -217,6 +221,12 @@ public class EntityPaperPlane extends Entity {
 	/// The flight pitch in degrees: positive up, negative down.
 	public float getPitchDegrees() {
 		return this.entityData.getByte(DATA_PITCH);
+	}
+
+	/// Flight pitch interpolated across render frames so the model, rider and
+	/// camera rotate smoothly instead of stepping at the entity sync rate.
+	public float getRenderPitchDegrees(float partialTick) {
+		return this.renderPitchO + (this.renderPitch - this.renderPitchO) * partialTick;
 	}
 
 	@Override

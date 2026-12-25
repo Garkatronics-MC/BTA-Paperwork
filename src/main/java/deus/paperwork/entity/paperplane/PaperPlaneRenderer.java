@@ -34,7 +34,7 @@ public class PaperPlaneRenderer extends EntityRendererDefault<EntityPaperPlane> 
 		GLRenderer.modelM4f().rotateY(org.joml.Math.toRadians(-yaw));
 		// The nose is the model's -Z after the z-flip; a positive X rotation
 		// would point it down, so the pitch is negated to nose-up on climb.
-		GLRenderer.modelM4f().rotateX(org.joml.Math.toRadians(-entity.getPitchDegrees()));
+		GLRenderer.modelM4f().rotateX(org.joml.Math.toRadians(-entity.getRenderPitchDegrees(partialTick)));
 		GLRenderer.modelM4f().scale(0.0625F, 0.0625F, -0.0625F);
 	}
 }

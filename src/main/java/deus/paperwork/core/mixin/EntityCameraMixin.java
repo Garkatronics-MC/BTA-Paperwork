@@ -23,7 +23,10 @@ public abstract class EntityCameraMixin {
 	@Inject(method = "getXRot(F)D", at = @At("RETURN"), cancellable = true, remap = false)
 	private void paperwork$tiltWithBigPaperPlane(float partialTick, CallbackInfoReturnable<Double> cir) {
 		if (this.mob.vehicle instanceof EntityBigPaperPlane plane) {
-			cir.setReturnValue(cir.getReturnValueD() - plane.getPitchDegrees());
+			double pitch = cir.getReturnValueD() - plane.getRenderPitchDegrees(partialTick);
+			// BTA's camera uses xRot in [-90, 90]; going past vertical flips the view.
+			double clamped = Math.max(-90.0D, Math.min(90.0D, pitch));
+			cir.setReturnValue(clamped);
 		}
 	}
 }
