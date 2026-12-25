@@ -4,7 +4,6 @@ import deus.paperwork.Paperwork;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.MobRenderer;
-import net.minecraft.client.render.renderer.GLRenderer;
 import net.minecraft.core.util.helper.MathHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,8 +30,6 @@ public class MobPigeonRenderer extends MobRenderer<MobPigeon> {
 
 		BoneTransform leg0 = model.getTransform("left_leg");
 		BoneTransform leg1 = model.getTransform("right_leg");
-		BoneTransform wing0 = model.getTransform("left_swing");
-		BoneTransform wing1 = model.getTransform("left_swing2");
 
 		if (leg0 != null) {
 			leg0.rotX = (double)(MathHelper.cos(limbSwing * 0.6662F) * 1.4F * limbYaw);
@@ -41,14 +38,24 @@ public class MobPigeonRenderer extends MobRenderer<MobPigeon> {
 			leg1.rotX = (double)(MathHelper.cos(limbSwing * 0.6662F + (float)Math.PI) * 1.4F * limbYaw);
 		}
 
-		if (wing0 != null) {
-			wing0.rotZ = (double)limbPitch;
-		}
-		if (wing1 != null) {
-			wing1.rotZ = (double)(-limbPitch);
-		}
+		applyWingFlap(model, limbPitch);
 
 		return model;
+	}
+
+	/// The pigeon's wings are modelled swept back (rest rotation on the wing
+	/// bones), so a flap turns them around X (up and down) around their rest
+	/// pose instead of copying the chicken's Z-axis flap, which would only spin
+	/// the swept wings around their own axis.
+	static void applyWingFlap(StaticEntityModel model, float limbPitch) {
+		BoneTransform wing0 = model.getTransform("left_swing");
+		BoneTransform wing1 = model.getTransform("left_swing2");
+		if (wing0 != null) {
+			wing0.rotX += limbPitch;
+		}
+		if (wing1 != null) {
+			wing1.rotX += limbPitch;
+		}
 	}
 
 	protected float getLimbPitch(@NotNull MobPigeon entity, float partialTick) {

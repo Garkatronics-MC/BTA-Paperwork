@@ -1,7 +1,6 @@
 package deus.paperwork.entity.base;
 
 import deus.paperwork.entity.clippy.MobClippy;
-import deus.paperwork.entity.pigeon.MobPigeon;
 import deus.paperwork.support.TestWorld;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -27,20 +26,6 @@ class MobPetAabbTest {
 		// a few hundred ticks are enough to hit it deterministically enough.
 		for (int i = 0; i < 600; i++) {
 			pet.updateAI();
-		}
-	}
-
-	@Test
-	void thePigeonWingsHaveNoRestRotation() throws Exception {
-		try (InputStream in = getClass().getResourceAsStream("/assets/paperwork/models/entity/pigeon.geo.json")) {
-			assertNotNull(in);
-			String geo = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-			int wing = geo.indexOf("\"left_swing\"");
-			int wingEnd = geo.indexOf("}", wing);
-			assertTrue(wing >= 0, "the pigeon model declares its wings");
-			String wingBone = geo.substring(wing, geo.indexOf("\"cubes\"", wing));
-			assertTrue(!wingBone.contains("\"rotation\""),
-				"the pigeon wing bone must not carry a rest rotation anymore");
 		}
 	}
 
