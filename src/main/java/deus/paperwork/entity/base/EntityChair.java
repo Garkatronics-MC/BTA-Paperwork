@@ -92,11 +92,7 @@ public class EntityChair extends Entity {
 
 			this.markHurt();
 
-			if (entity instanceof Player && ((Player)entity).getGamemode() == Gamemodes.CREATIVE) {
-				this.remove();
-			} else {
-				this.remove();
-			}
+			this.remove();
 
 			return true;
 		}
@@ -112,7 +108,9 @@ public class EntityChair extends Entity {
 	@Override
 	public Entity ejectRider() {
 		Entity entity = this.passenger;
-		entity.fallDistance = 0;
+		if (entity != null) {
+			entity.fallDistance = 0;
+		}
 		return super.ejectRider();
 	}
 

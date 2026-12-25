@@ -1,22 +1,21 @@
 package deus.paperwork.entity.office_chair;
 
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.tessellator.TessellatorGeneral;
-import net.minecraft.core.entity.Entity;
-import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
+import deus.paperwork.entity.base.EntityRendererDefault;
+import org.useless.dragonfly.models.entity.StaticEntityModel;
 
-public class EntityOfficeChairRenderer extends EntityRenderer<Entity> {
+/// Draws the office chair with the model of models.json and the chair texture.
+public class EntityOfficeChairRenderer extends EntityRendererDefault<EntityOfficeChair> {
 
-	public EntityOfficeChairRenderer() {
-		super(0.3f);
-
-	}
+	private static final String TEXTURE = "/assets/paperwork/textures/entity/office_chair/office_chair.png";
 
 
 	@Override
-	public void render(@NotNull TessellatorGeneral tessellatorGeneral, @NonNull Entity entity, double v, double v1, double v2, float v3, float v4) {
-		this.bindTexture("/assets/paperwork/textures/entity/office_chair/office_chair.png");
+	protected void loadTexture(EntityOfficeChair entity) {
+		this.bindTexture(TEXTURE);
+	}
 
+	@Override
+	protected StaticEntityModel getModel(EntityOfficeChair entity, float partialTick) {
+		return this.getModel("main");
 	}
 }

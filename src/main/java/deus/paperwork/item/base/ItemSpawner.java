@@ -18,9 +18,7 @@ import java.lang.reflect.InvocationTargetException;
 
 @RegisterItemModel(model = ItemModelStandard.class)
 public class ItemSpawner extends Item implements IPlaceable {
-	protected int amount = 1;
 	protected Class<? extends Entity> entity = null;
-	protected float speed = 0.55f;
 	public ItemSpawner(String name, String namespaceId, int id) {
 		super(name, namespaceId, id);
 	}
@@ -30,48 +28,35 @@ public class ItemSpawner extends Item implements IPlaceable {
 		return this;
 	}
 
-	public ItemSpawner placeWithAmount(int amount){
-		this.amount = amount;
-		return this;
-	}
-
-	public ItemSpawner withSpeed(int speed) {
-		this.speed = speed;
-		return this;
-	}
-
 	@Override
 	public boolean onUseOnBlock(@NotNull ItemStack selfStack, @NotNull World world, @Nullable Player player, @NotNull TilePosc blockPos, @NotNull Side side, double xHit, double yHit) {
-		if (player.isSneaking()) {
+		if (player == null || player.isSneaking()) {
 			return placeAt(world, selfStack, player, blockPos.x(), blockPos.y(), blockPos.z());
 		}
 		return false;
 	}
 
 	@Override
-	public boolean placeAt(World world, ItemStack itemStack, Player player, double x, double y, double z) {
-
-		Entity spawnedEntity = null;
-		try {
-			spawnedEntity = entity
-				.getDeclaredConstructor(World.class)
-				.newInstance(world);
-		} catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
-			throw new RuntimeException(e);
+	public boolean placeAt(World world, ItemStack itemStack, @Nullable Player player, double x, double y, double z) {
+		if (this.entity == null) {
+			throw new IllegalStateException("ItemSpawner has no entity to spawn: call withEntity(...)");
 		}
-
-		float yaw = player.yRot * 0.017453292F;
-		float pitch = player.xRot * 0.017453292F;
-		float speed = this.speed;
-
-		spawnedEntity.moveTo(player.x, player.y, player.z, player.yRot, 0);
-
-		spawnedEntity.xd = -MathHelper.sin(yaw) * MathHelper.cos(pitch) * speed;
-		spawnedEntity.yd = -MathHelper.sin(pitch) * (speed / 1.5);
-		spawnedEntity.zd = MathHelper.cos(yaw) * MathHelper.cos(pitch) * speed;
-
+		if (world.isClientSide) {
+			return true;
+		}
+		Entity spawnedEntity;
+		try {
+			spawnedEntity = this.entity.getDeclaredConstructor(World.class).newInstance(world);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("Cannot create the entity of ItemSpawner: " + this.entity.getName(), e);
+		}
+		float yaw = player == null ? 0.0F : player.yRot;
+		spawnedEntity.moveTo(x + 0.5, y + 1.0, z + 0.5, yaw, 0.0F);
+		spawnedEntity.spawnInit();
 		world.entityJoinedWorld(spawnedEntity);
-		itemStack.consumeItem(player);
+		if (player != null) {
+			itemStack.consumeItem(player);
+		}
 		return true;
 	}
 }
