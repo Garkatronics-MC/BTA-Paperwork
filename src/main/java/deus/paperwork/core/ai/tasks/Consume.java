@@ -5,6 +5,7 @@ import deus.brainless.task.StopReason;
 import deus.brainless.task.Task;
 import deus.brainless.task.TaskStatus;
 import deus.paperwork.Paperwork;
+import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
 import net.minecraft.core.world.pos.TilePosc;
 
 import java.util.Optional;
@@ -45,10 +46,14 @@ public class Consume implements Task {
 			}
 			TilePosc spot = chest.get();
 
-			if (!near(spot)) {
+			if (!near(spot) || !EmployeeWalkValidator.canUse(mob.world, mob.x, mob.y, mob.z, spot)) {
+				Optional<TilePosc> approach = food.approachTo(spot);
+				if (approach.isEmpty()) {
+					Paperwork.LOGGER.info("[Consume] no walkable side next to the chest at {}", spot);
+					return TaskStatus.FAILURE;
+				}
 				Paperwork.LOGGER.info("[Consume] Moving to chest at {}", spot);
-				TilePosc approach = food.approachTo(spot).orElse(spot);
-				mob.navigateTo(approach.x(), approach.y(), approach.z());
+				mob.navigateTo(approach.get().x(), approach.get().y(), approach.get().z());
 				return TaskStatus.RUNNING;
 			}
 

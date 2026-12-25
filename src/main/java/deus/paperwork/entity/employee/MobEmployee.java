@@ -5,6 +5,7 @@ import deus.brainless.agent.Agent;
 import deus.brainless.agent.AgentMob;
 import deus.brainless.goap.GoapState;
 import deus.paperwork.Paperwork;
+import deus.paperwork.core.ai.pathfinding.EmployeeDoors;
 import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
 import deus.paperwork.core.ai.tasks.Food;
 import deus.paperwork.entity.base.ContainerMob;
@@ -665,9 +666,11 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	/// brain evaluates it.
 	@Override
 	protected void updateAI() {
-		if (this.world.isClientSide) {
+		if (this.world.isClientSide || this.noAI) {
 			return;
 		}
+		EmployeeDoors.openAround(this.world, this.bb, 0.3);
+		EmployeeDoors.guideThrough(this.world, this);
 		rechargeAtStations();            // the base one (food/rest)
 		super.updateAI();                // the brain
 		job().recharge(this, stats());   // the one of the job, AFTER the brain
@@ -1042,26 +1045,13 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 			return Optional.ofNullable(best);
 		}
 
-		/// A walkable spot to navigate to before eating: on top of the chest when
-		/// there is room above it, otherwise one of its horizontal neighbours.
-		/// The chest block itself is solid and cannot be a pathfinding target.
+		/// A walkable spot to navigate to before eating: one of the chest's
+		/// sides (or its top) with a clear line of sight to it. Empty when the
+		/// chest is walled in, so the caller can give up instead of walking
+		/// around the building to push against the wall behind the chest.
 		@Override
 		public Optional<TilePosc> approachTo(TilePosc chest) {
-			int[][] offsets = {
-				{0, 1, 0},
-				{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}
-			};
-			for (int[] offset : offsets) {
-				TilePos candidate = new TilePos(
-					chest.x() + offset[0],
-					chest.y() + offset[1],
-					chest.z() + offset[2]
-				);
-				if (EmployeeWalkValidator.isWalkable(world, candidate)) {
-					return Optional.of(candidate);
-				}
-			}
-			return Optional.of(chest);
+			return EmployeeWalkValidator.approachTo(world, chest);
 		}
 
 		@Override
