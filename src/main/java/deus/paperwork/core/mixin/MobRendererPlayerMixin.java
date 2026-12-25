@@ -2,6 +2,7 @@ package deus.paperwork.core.mixin;
 
 import deus.paperwork.entity.big_paperplane.EntityBigPaperPlane;
 import deus.paperwork.entity.motion.CarriedEntity;
+import deus.paperwork.item.paperplane.ItemPaperPlane;
 import net.minecraft.client.Minecraft;
 
 import net.minecraft.client.render.EntityRendererDispatcher;
@@ -12,12 +13,17 @@ import net.minecraft.client.render.tessellator.TessellatorGeneral;
 import net.minecraft.client.render.texture.stitcher.TextureRegistry;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
+import net.minecraft.core.item.ItemStack;
+import net.minecraft.core.util.helper.MathHelper;
 import org.joml.Matrix4f;
+import org.useless.dragonfly.models.entity.BoneTransform;
+import org.useless.dragonfly.models.entity.StaticEntityModel;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = MobRendererPlayer.class, remap = false)
 public class MobRendererPlayerMixin {
@@ -48,6 +54,31 @@ public class MobRendererPlayerMixin {
 			.mul(local);
 		tilted.setTranslation(tx, ty, tz);
 		model.set(tilted);
+	}
+
+	@Inject(
+		method = "setupAnimations(Lnet/minecraft/core/entity/player/Player;Lorg/useless/dragonfly/models/entity/StaticEntityModel;FI)Lorg/useless/dragonfly/models/entity/StaticEntityModel;",
+		at = @At("RETURN"),
+		remap = false
+	)
+	private void paperwork$posePaperPlaneArm(Player player, StaticEntityModel model, float partialTick, int layer,
+	                                         CallbackInfoReturnable<StaticEntityModel> cir) {
+		StaticEntityModel posed = cir.getReturnValue();
+		if (posed == null) {
+			return;
+		}
+		ItemStack held = player.getHeldItem();
+		if (held == null || !(held.getItem() instanceof ItemPaperPlane)) {
+			return;
+		}
+		BoneTransform arm = posed.getTransform(player.isLeftHanded() ? "leftArm" : "rightArm");
+		if (arm == null) {
+			return;
+		}
+		float swing = player.getSwingProgress(partialTick);
+		float snap = MathHelper.sin(MathHelper.sqrt_float(swing) * (float) java.lang.Math.PI);
+		// Arm held high while idle, then swings forward/down like a throw on use.
+		arm.rotX = java.lang.Math.toRadians(-125.0D) + java.lang.Math.toRadians(55.0D) * snap;
 	}
 
 	@Inject(method = "drawHeldObject", at = @At("HEAD"), remap = false)
