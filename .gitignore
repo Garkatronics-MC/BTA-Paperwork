@@ -11,3 +11,6 @@ run-server/
 logs/
 .codegraph/
 /_rasterizerTool/
+
+# Local OpenCode config
+/opencode.json
