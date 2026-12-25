@@ -49,7 +49,7 @@ gson = "2.13.2"
 # Check this on https://central.sonatype.com/artifact/org.apache.commons/commons-lang3/
 commonsLang3 = "3.20.0"
 # Check this on https://central.sonatype.com/artifact/de.bsommerfeld.pathetic/api/
-pathetic = "5.4.6"
+pathetic = "5.5.2"
 ##########################################################################
 
 [libraries]
