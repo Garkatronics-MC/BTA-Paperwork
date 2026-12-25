@@ -14,6 +14,7 @@ import deus.paperwork.item.base.ItemSpawner;
 import deus.paperwork.item.base.PlaceableFood;
 import deus.paperwork.registry.PaperworkArmorMaterials;
 import deus.paperwork.entity.office_chair.EntityOfficeChair;
+import deus.paperwork.entity.paperplane.EntityPaperPlane;
 import deus.paperwork.entity.donut.EntityDonut;
 import deus.paperwork.item.big_paperplane.ItemBigPaperPlane;
 import deus.paperwork.item.letter.ItemClosedLetter;
@@ -24,11 +25,16 @@ import deus.utils.item.ItemFoodFactory;
 import net.minecraft.core.enums.HumanArmorShape;
 import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemArmor;
+import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.tool.ItemToolSword;
+import net.minecraft.core.util.helper.DyeColor;
 import turniplabs.halplibe.helper.ItemBuilder;
 import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryCategory;
 import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryPlacement;
 import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryRegistry;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static deus.paperwork.core.util.PaperworkConfig.itemGoc;
 import static deus.paperwork.Paperwork.MOD_ID;
@@ -162,11 +168,24 @@ public class PaperworkItems {
 	private static void registerCreative() {
 		creative(CreativeInventoryCategory.ARMOR,
 			ARMOR_BOOTS_CARDBOARD, ARMOR_LEGGINGS_CARDBOARD, ARMOR_CHESTPLATE_CARDBOARD, ARMOR_HELMET_CARDBOARD);
+		CreativeInventoryPlacement paperPlanePlacement = new CreativeInventoryPlacement.Category(CreativeInventoryCategory.MISCELLANEOUS)
+			.setCustomSupplier(PaperworkItems::coloredPaperPlanes);
+		CreativeInventoryRegistry.INSTANCE.register(PAPERPLANE, paperPlanePlacement);
 		creative(CreativeInventoryCategory.MISCELLANEOUS,
-			PAPERPLANE, BIG_PAPERPLANE, CARDBOARD_BOX_REGULAR, CARDBOARD_BOX_SMALL, CARDBOARD_BOX_MEDIUM,
+			BIG_PAPERPLANE, CARDBOARD_BOX_REGULAR, CARDBOARD_BOX_SMALL, CARDBOARD_BOX_MEDIUM,
 			CARDBOARD_BOX_LARGE, CARDBOARD_TUBE, LETTER, CLOSED_LETTER, STEPLER, IRON_NUGGET, PENCIL,
 			OFFICE_CHAIR, JOB_STICK, WORK_AREA_STICK, REST_AREA_STICK, HOME_AREA_STICK, FOOD_AREA_STICK);
 		creative(CreativeInventoryCategory.FOOD, FOOD_DONUT, FOOD_COFFE_MUG);
+	}
+
+	/// All paper plane colour variants shown in the creative inventory.
+	public static List<ItemStack> coloredPaperPlanes() {
+		List<ItemStack> stacks = new ArrayList<>();
+		stacks.add(new ItemStack(PAPERPLANE));
+		for (DyeColor color : DyeColor.itemOrderedColors()) {
+			stacks.add(EntityPaperPlane.planeStack(PAPERPLANE, color));
+		}
+		return stacks;
 	}
 
 	private static void creative(CreativeInventoryCategory category, Item... items) {
