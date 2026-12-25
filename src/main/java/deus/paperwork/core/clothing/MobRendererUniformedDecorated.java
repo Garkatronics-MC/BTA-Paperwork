@@ -139,40 +139,6 @@ public abstract class MobRendererUniformedDecorated<T extends Mob & ICustomizabl
 	}
 
 
-	/// The bones of the uniform that belong to a piece: the jacket and the
-	/// sleeves of the shirt, the pants of the trousers, the hat of the hat.
-	///
-	/// The other pieces of the uniform are hidden: each one is drawn in its
-	/// own layer, and drawn again here they would pile up on the body (and
-	/// the trousers would show a cube at the feet of the employee).
-	private void applyUniformVisibility(@NotNull StaticEntityModel uniform, @NotNull UniformShape slot) {
-		uniform.getTransform("jacket").visible = false;
-		uniform.getTransform("rightSleeve").visible = false;
-		uniform.getTransform("leftSleeve").visible = false;
-		uniform.getTransform("hat").visible = false;
-		uniform.getTransform("rightPant").visible = false;
-		uniform.getTransform("leftPant").visible = false;
-
-		switch (slot) {
-			case SHIRT -> {
-				uniform.getTransform("jacket").visible = true;
-				uniform.getTransform("rightSleeve").visible = true;
-				uniform.getTransform("leftSleeve").visible = true;
-			}
-			case PANTS -> {
-				uniform.getTransform("rightPant").visible = true;
-				uniform.getTransform("leftPant").visible = true;
-			}
-			case HAT -> {
-				uniform.getTransform("hat").visible = true;
-			}
-			case GLASSES -> {
-				// the glasses have no geometry yet
-			}
-		}
-	}
-
-
 	/**
 	 * Resuelve la textura a usar para una pieza de uniforme.
 	 * Usa la textura dinámica si está disponible, si no la por defecto.

@@ -1061,24 +1061,6 @@ public class CookTask implements Task {
 		return null;
 	}
 
-	/// Removes one unit of the first cooked item stack from the inventory.
-	private ItemStack removeCookedFromInventory() {
-		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
-			ItemStack stack = mob.inventory.getItem(i);
-			if (stack != null && stack.stackSize > 0 && isCooked(stack)) {
-				ItemStack copy = stack.copy();
-				copy.stackSize = 1;
-				stack.stackSize--;
-				if (stack.stackSize <= 0) {
-					mob.inventory.setItem(i, null);
-				}
-				return copy;
-			}
-		}
-		// Tolerant fallback: take any item if none is explicitly marked cooked.
-		return removeOneFromInventory();
-	}
-
 	/// Removes the whole stack of cooked food from the inventory, so it can be
 	/// deposited in one go (up to the max stack size of the item).
 	@Nullable
@@ -1396,14 +1378,6 @@ public class CookTask implements Task {
 			}
 		}
 		return best;
-	}
-
-	/// The closest cook station: a furnace is always preferred because it can
-	/// smelt for real; the workbench is only a fallback.
-	private TilePosc nearestCookStation(PoscArea.Area2D area) {
-		TilePosc furnace = nearestMatching(area, p -> isFurnace(p) && canApproach(p));
-		if (furnace != null) return furnace;
-		return nearestMatching(area, p -> mob.world.getBlockType(p).id() == Blocks.WORKBENCH.id() && canApproach(p));
 	}
 
 	/// The nearest furnace that still has room for more of the given raw item

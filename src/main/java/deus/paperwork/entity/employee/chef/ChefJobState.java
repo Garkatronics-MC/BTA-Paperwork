@@ -2,7 +2,6 @@ package deus.paperwork.entity.employee.chef;
 
 import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
-import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.world.pos.TilePos;
 import net.minecraft.core.world.pos.TilePosc;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +16,6 @@ import java.util.Optional;
 /// reload of the world.
 public class ChefJobState extends EmployeeJobState {
 
-	public static final String NBT_WORK_AREA = "WorkArea";
 	public static final String NBT_SOURCE_CHEST = "SourceChest";
 	public static final String NBT_DEST_CHEST = "DestChest";
 	public static final String NBT_COOK_PHASE = "CookPhase";
@@ -26,15 +24,9 @@ public class ChefJobState extends EmployeeJobState {
 	public static final String NBT_FUEL_CHEST = "FuelChest";
 	public static final String NBT_SMELT_TICKS = "SmeltTicks";
 
-	private static final String NBT_A = "A";
-	private static final String NBT_B = "B";
 	private static final String NBT_X = "X";
 	private static final String NBT_Y = "Y";
 	private static final String NBT_Z = "Z";
-
-	/// The workplace of this chef: where it looks for furnace, workbench
-	/// and chests. Empty when it has none.
-	private Optional<PoscArea.Area2D> workArea = Optional.empty();
 
 	/// The last chest the chef took raw ingredients from.
 	private Optional<TilePosc> sourceChest = Optional.empty();
@@ -57,25 +49,6 @@ public class ChefJobState extends EmployeeJobState {
 
 	/// Ticks spent waiting for the current furnace to finish smelting.
 	private int smeltTicks = 0;
-
-	/// A fresh state with a workplace already assigned.
-	public static ChefJobState withWorkArea(PoscArea.Area2D area) {
-		ChefJobState state = new ChefJobState();
-		state.setWorkArea(area);
-		return state;
-	}
-
-	public Optional<PoscArea.Area2D> workArea() {
-		return workArea;
-	}
-
-	public void setWorkArea(@Nullable PoscArea.Area2D area) {
-		this.workArea = Optional.ofNullable(area);
-	}
-
-	public void clearWorkArea() {
-		this.workArea = Optional.empty();
-	}
 
 	public Optional<TilePosc> sourceChest() {
 		return sourceChest;
@@ -124,12 +97,6 @@ public class ChefJobState extends EmployeeJobState {
 
 	@Override
 	public void saveToNBT(CompoundTag tag) {
-		workArea.ifPresent(area -> {
-			CompoundTag areaTag = new CompoundTag();
-			writePos(areaTag, NBT_A, area.a());
-			writePos(areaTag, NBT_B, area.b());
-			tag.putCompound(NBT_WORK_AREA, areaTag);
-		});
 		sourceChest.ifPresent(pos -> {
 			CompoundTag chestTag = new CompoundTag();
 			writePos(chestTag, NBT_X, pos);
@@ -161,7 +128,6 @@ public class ChefJobState extends EmployeeJobState {
 
 	@Override
 	public void loadFromNBT(CompoundTag tag) {
-		workArea = Optional.empty();
 		sourceChest = Optional.empty();
 		destChest = Optional.empty();
 		cookPhase = "SCAN_SOURCE";
@@ -172,17 +138,6 @@ public class ChefJobState extends EmployeeJobState {
 
 		if (tag == null) {
 			return;
-		}
-
-		if (tag.containsKey(NBT_WORK_AREA)) {
-			CompoundTag areaTag = tag.getCompound(NBT_WORK_AREA);
-			if (areaTag != null) {
-				Optional<TilePosc> a = readPos(areaTag, NBT_A);
-				Optional<TilePosc> b = readPos(areaTag, NBT_B);
-				if (a.isPresent() && b.isPresent()) {
-					workArea = Optional.of(new PoscArea.Area2D(a.get(), b.get()));
-				}
-			}
 		}
 
 		if (tag.containsKey(NBT_SOURCE_CHEST)) {

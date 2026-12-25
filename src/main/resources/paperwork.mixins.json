@@ -8,13 +8,10 @@
     "ItemMixin",
     "ItemsMixin",
     "MobNavigatorMixin",
-    "PlayerMixin",
-    "RecipeDenier"
+    "PlayerMixin"
   ],
   "client": [
-    "IAEntityDispatcher",
     "MobRendererPlayerMixin",
-    "PlayerLocalMixin",
     "WorldRendererMixin"
   ],
   "injectors": {
