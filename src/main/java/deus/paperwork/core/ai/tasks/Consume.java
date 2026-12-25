@@ -6,6 +6,7 @@ import deus.brainless.task.Task;
 import deus.brainless.task.TaskStatus;
 import deus.paperwork.Paperwork;
 import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
+import deus.paperwork.core.ai.pathfinding.Reach;
 import net.minecraft.core.world.pos.TilePosc;
 
 import java.util.Optional;
@@ -19,10 +20,15 @@ public class Consume implements Task {
 
 	private static final double EAT_REACH = 2.5;
 
+	/// How long the walk to the chest may take before giving up.
+	private static final int WALK_TIMEOUT_TICKS = 200;
+
 	private final AgentMob mob;
 	private final Supplier<Optional<Food>> source;
 
 	private boolean ate = false;
+	private Food currentFood = null;
+	private Reach<TilePosc> reach = null;
 
 	public Consume(AgentMob mob, Supplier<Optional<Food>> source) {
 		this.mob = mob;
@@ -32,44 +38,77 @@ public class Consume implements Task {
 	@Override
 	public void start() {
 		ate = false;
+		currentFood = null;
+		reach = null;
 	}
 
 	@Override
 	public TaskStatus tick() {
 		if (ate) return TaskStatus.SUCCESS;
 
-		return source.get().map(food -> {
-			Optional<TilePosc> chest = food.nearestChest(mob.x, mob.z);
-			if (chest.isEmpty()) {
-				Paperwork.LOGGER.info("[Consume] No chest worth walking to");
-				return TaskStatus.FAILURE;
-			}
-			TilePosc spot = chest.get();
-
-			if (!near(spot) || !EmployeeWalkValidator.canUse(mob.world, mob.x, mob.y, mob.z, spot)) {
-				Optional<TilePosc> approach = food.approachTo(spot);
-				if (approach.isEmpty()) {
-					Paperwork.LOGGER.info("[Consume] no walkable side next to the chest at {}", spot);
-					return TaskStatus.FAILURE;
-				}
-				Paperwork.LOGGER.info("[Consume] Moving to chest at {}", spot);
-				mob.navigateTo(approach.get().x(), approach.get().y(), approach.get().z());
-				return TaskStatus.RUNNING;
-			}
-
-			boolean success = food.eatFrom(spot);
-			Paperwork.LOGGER.info("[Consume] Eat attempt at {} -> {}", spot, success ? "OK" : "No food found");
-			if (success) {
-				mob.stopMoving();
-				ate = true;
-				return TaskStatus.SUCCESS;
-			}
-			return TaskStatus.FAILURE;
-
-		}).orElseGet(() -> {
+		Optional<Food> maybeFood = source.get();
+		if (maybeFood.isEmpty()) {
 			Paperwork.LOGGER.info("[Consume] no Food source supplied");
 			return TaskStatus.FAILURE;
-		});
+		}
+		Food food = maybeFood.get();
+		if (reach == null || currentFood != food) {
+			currentFood = food;
+			reach = new Reach<>(walkerFor(food), WALK_TIMEOUT_TICKS);
+		}
+
+		Optional<TilePosc> chest = food.nearestChest(mob.x, mob.z);
+		if (chest.isEmpty()) {
+			Paperwork.LOGGER.info("[Consume] No chest worth walking to");
+			return TaskStatus.FAILURE;
+		}
+		TilePosc spot = chest.get();
+
+		Reach.Outcome outcome = reach.stepTo(spot);
+		if (outcome == Reach.Outcome.UNREACHABLE) {
+			Paperwork.LOGGER.info("[Consume] cannot reach the chest at {}", spot);
+			return TaskStatus.FAILURE;
+		}
+		if (outcome == Reach.Outcome.MOVING) {
+			Paperwork.LOGGER.info("[Consume] Moving to chest at {}", spot);
+			return TaskStatus.RUNNING;
+		}
+
+		boolean success = food.eatFrom(spot);
+		Paperwork.LOGGER.info("[Consume] Eat attempt at {} -> {}", spot, success ? "OK" : "No food found");
+		if (success) {
+			mob.stopMoving();
+			reach.reset();
+			ate = true;
+			return TaskStatus.SUCCESS;
+		}
+		return TaskStatus.FAILURE;
+	}
+
+	/// The walk to the food chest: the food seam supplies the approach tile,
+	/// the employee supplies the navigation and the eating reach.
+	private Reach.Walker<TilePosc> walkerFor(Food food) {
+		return new Reach.Walker<>() {
+			@Override
+			public TilePosc approachTile(TilePosc target) {
+				return food.approachTo(target).orElse(null);
+			}
+
+			@Override
+			public void navigateTo(TilePosc spot) {
+				mob.navigateTo(spot.x(), spot.y(), spot.z());
+			}
+
+			@Override
+			public boolean isNear(TilePosc target) {
+				return withinEatReach(mob.x, mob.y, mob.z, target);
+			}
+
+			@Override
+			public boolean canUse(TilePosc target) {
+				return EmployeeWalkValidator.canUse(mob.world, mob.x, mob.y, mob.z, target);
+			}
+		};
 	}
 
 	@Override
@@ -82,16 +121,14 @@ public class Consume implements Task {
 	public void stop(StopReason reason) {
 		Paperwork.LOGGER.info("[Consume] stop ({}) — resetting", reason);
 		ate = false;
+		currentFood = null;
+		reach = null;
 		mob.stopMoving();
 	}
 
 	/// 2D distance to the chest, plus a vertical tolerance: a chest four
 	/// blocks below the employee (a balcony over the food room) is not within
 	/// reach even if it is horizontally close.
-	private boolean near(TilePosc spot) {
-		return withinEatReach(mob.x, mob.y, mob.z, spot);
-	}
-
 	static boolean withinEatReach(double mobX, double mobY, double mobZ, TilePosc spot) {
 		double dx = spot.x() + 0.5 - mobX;
 		double dz = spot.z() + 0.5 - mobZ;
