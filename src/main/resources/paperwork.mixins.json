@@ -12,7 +12,6 @@
     "WorldRideRestoreMixin"
   ],
   "client": [
-    "EntityCameraMixin",
     "MobRendererPlayerMixin",
     "PlayerLocalMixin",
     "WorldRendererMixin"
