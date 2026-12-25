@@ -2,7 +2,6 @@ package deus.paperwork.entity.employee;
 
 import com.mojang.nbt.tags.CompoundTag;
 import deus.paperwork.core.clothing.HairStyle;
-import deus.paperwork.core.util.PoscArea;
 import deus.paperwork.entity.employee.chef.ChefJobState;
 import net.minecraft.core.world.pos.TilePos;
 import org.junit.jupiter.api.Test;

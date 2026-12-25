@@ -1,7 +1,6 @@
 package deus.paperwork.gui;
 
 import com.mojang.nbt.tags.CompoundTag;
-import deus.paperwork.Paperwork;
 import net.minecraft.client.gui.Screen;
 import net.minecraft.core.item.ItemStack;
 

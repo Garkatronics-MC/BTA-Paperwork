@@ -3,7 +3,6 @@ package deus.paperwork.entity.cardboard_box;
 import deus.paperwork.entity.base.EntityRendererDefault;
 import net.minecraft.client.render.renderer.GLRenderer;
 import net.minecraft.core.util.helper.DyeColor;
-import org.jetbrains.annotations.NotNull;
 import org.useless.dragonfly.models.entity.StaticEntityModel;
 
 public class RendererCardboardBox extends EntityRendererDefault<EntityCardboardBox> {

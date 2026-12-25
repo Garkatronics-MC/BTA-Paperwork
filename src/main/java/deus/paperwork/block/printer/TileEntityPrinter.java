@@ -12,7 +12,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
-import static deus.paperwork.Paperwork.MOD_ID;
 
 @RegisterEntity(id = "entity_printer", name = "entity_printer")
 public class TileEntityPrinter extends TileEntity implements Container {

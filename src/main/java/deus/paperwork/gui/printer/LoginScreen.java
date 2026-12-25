@@ -1,6 +1,5 @@
 package deus.paperwork.gui.printer;
 
-import deus.utils.define_ui.DefineUI;
 import deus.utils.define_ui.core.Widget;
 import deus.utils.define_ui.integration.ReactScreen;
 import deus.utils.define_ui.widgets.ContainerWidget;

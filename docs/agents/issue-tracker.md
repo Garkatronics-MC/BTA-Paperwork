@@ -34,6 +34,33 @@ Create a GitHub issue.
 
 Read it as in **Read an issue** above.
 
+## Publishing tickets from a spec
+
+Break the work into tickets and publish blockers first, in dependency order:
+
+- Create each ticket as a child of its source issue and label it
+  `ready-for-agent`:
+  `gh issue create --title "..." --label ready-for-agent --parent <parent> --body-file <file>`.
+- Record blocking edges as GitHub native dependencies, not just prose. Get the
+  blocker's database id with `gh api repos/<owner>/<repo>/issues/<n> --jq .id`,
+  then add the edge:
+  `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`.
+- Verify with `gh api repos/<owner>/<repo>/issues/<parent>/sub_issues` and
+  `issue_dependencies_summary.blocked_by` on each child.
+- Do not close or edit the parent body; a parent stays open for its remaining
+  scope (for example a follow-up set of tickets).
+
+## When implementing a ticket
+
+- Keep one commit per ticket (or one clearly labelled commit per ticket batch),
+  and run the repo's check command before committing. Review
+  `git status --short` and `git diff --cached --stat`; do not sweep unrelated
+  changes into a ticket commit with `git add -A`.
+- When a ticket is implemented and verified, close it with a comment naming the
+  commit(s) (`gh issue close <n> --reason completed --comment "..."`). Close
+  children only; leave the parent open unless the parent itself is the finished
+  work.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.

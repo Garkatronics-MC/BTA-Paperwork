@@ -4,7 +4,6 @@ import deus.brainless.drive.Drive;
 import deus.brainless.drive.Drives;
 import deus.brainless.drive.Proposal;
 import deus.brainless.limbic.Psyche;
-import deus.brainless.limbic.Temperament;
 import deus.paperwork.core.ai.PaperworkDrives;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

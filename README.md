@@ -41,3 +41,16 @@
 - Adding Logos to Cardboard Boxes [?]
 
 **Full Changelog**: https://github.com/Garkatron/BTA-Paperwork/commits/1.0.0
+
+## Development
+
+Commands run inside the Nix dev shell (see `flake.nix`):
+
+```sh
+just check    # source hygiene + tests (what CI and the pre-commit hook run)
+just build    # compile, process resources and run the checks
+just test     # JUnit tests only
+just hooks    # point git at the tracked pre-commit hook (.githooks)
+```
+
+The pre-commit hook runs `nix develop --command ./gradlew check -q`.

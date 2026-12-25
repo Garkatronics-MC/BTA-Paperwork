@@ -9,13 +9,11 @@ import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.*;
 import net.minecraft.core.util.helper.MathHelper;
 import net.minecraft.core.util.helper.UUIDHelper;
-import net.minecraft.core.util.phys.AABB;
 import net.minecraft.core.world.World;
 import net.minecraft.core.world.pathfinder.Path;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.primitives.AABBd;
-import org.joml.primitives.AABBdc;
 
 import java.util.ArrayList;
 import java.util.List;

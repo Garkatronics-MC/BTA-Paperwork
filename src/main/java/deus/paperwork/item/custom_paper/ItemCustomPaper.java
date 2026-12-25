@@ -1,7 +1,6 @@
 package deus.paperwork.item.custom_paper;
 
 import deus.utils.annotations.RegisterItemModel;
-import net.minecraft.client.render.item.model.ItemModelStandard;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.Item;

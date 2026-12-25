@@ -5,7 +5,6 @@ import deus.utils.annotations.RegisterEntity;
 import deus.utils.annotations.RegisterEntityRenderer;
 import net.minecraft.core.world.World;
 import org.jetbrains.annotations.Nullable;
-import static deus.paperwork.Paperwork.MOD_ID;
 
 @RegisterEntityRenderer(renderer = EntityOfficeChairRenderer.class)
 @RegisterEntity(id = "office_chair", name = "office_chair")

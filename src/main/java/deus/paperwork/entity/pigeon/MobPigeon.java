@@ -1,7 +1,6 @@
 package deus.paperwork.entity.pigeon;
 
 import com.mojang.nbt.tags.CompoundTag;
-import deus.paperwork.entity.paperplane.PaperPlaneRenderer;
 import deus.paperwork.registry.PaperworkItems;
 import deus.utils.annotations.RegisterEntity;
 import deus.utils.annotations.RegisterEntityRenderer;

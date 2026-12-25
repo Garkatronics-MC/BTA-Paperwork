@@ -9,7 +9,6 @@ import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.net.command.TextFormatting;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /// Right-clicking an employee cycles it through every registered job, in
 /// registration order: the next job after the current one, wrapping around

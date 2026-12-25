@@ -86,6 +86,45 @@ dependencies {
 	testRuntimeOnly(libs.junit.launcher)
 
 }
+// Mechanical source hygiene: trailing whitespace, final newline and unused imports.
+// Included in `check`, so `build` and CI run it too.
+tasks.register("checkSourceHygiene") {
+	group = "verification"
+	description = "Checks Java sources for trailing whitespace, final newline and unused imports."
+	val sources = fileTree("src") { include("**/*.java") }
+	inputs.files(sources)
+	doLast {
+		val problems = mutableListOf<String>()
+		sources.files.sortedBy { it.path }.forEach { file ->
+			val relative = file.relativeTo(projectDir).path
+			val text = file.readText()
+			if (!text.endsWith("\n")) problems.add("$relative: missing final newline")
+			val lines = text.lines()
+			lines.forEachIndexed { index, line ->
+				if (line.endsWith(" ") || line.endsWith("\t")) {
+					problems.add("$relative:${index + 1}: trailing whitespace")
+				}
+			}
+			val body = lines.filterNot { it.trimStart().startsWith("import ") }.joinToString("\n")
+			lines.filter { it.trimStart().startsWith("import ") }.forEach { importLine ->
+				val match = Regex("""^import\s+(?:static\s+)?([\w.]+)\s*;""").find(importLine.trim())
+				if (match != null) {
+					val name = match.groupValues[1].substringAfterLast('.')
+					if (name != "*" && !Regex("""\b${Regex.escape(name)}\b""").containsMatchIn(body)) {
+						problems.add("$relative: unused import: ${importLine.trim()}")
+					}
+				}
+			}
+		}
+		if (problems.isNotEmpty()) {
+			throw GradleException("Source hygiene check failed:\n" + problems.joinToString("\n"))
+		}
+	}
+}
+
+tasks.named("check") {
+	dependsOn("checkSourceHygiene")
+}
 java {
 	toolchain {
 		languageVersion = javaVersion.map { JavaLanguageVersion.of(it) }

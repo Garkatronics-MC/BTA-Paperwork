@@ -11,13 +11,9 @@ import net.minecraft.core.entity.Mob;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.net.command.TextFormatting;
-import net.minecraft.core.util.helper.Side;
-import net.minecraft.core.world.World;
-import net.minecraft.core.world.pos.TilePosc;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
-import org.jetbrains.annotations.Nullable;
 
 /// Right-click a block to mark point A, sneak+right-click another block to
 /// mark point B, then right-click an employee to assign the area as its home

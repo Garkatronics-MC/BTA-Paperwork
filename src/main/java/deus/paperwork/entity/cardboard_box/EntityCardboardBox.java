@@ -14,7 +14,6 @@ import net.minecraft.core.block.entity.TileEntityDispatcher;
 import deus.paperwork.entity.base.SavedEntityNbt;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.EntityDispatcher;
-import net.minecraft.core.entity.EntityItem;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
@@ -25,7 +24,6 @@ import net.minecraft.core.util.collection.NamespaceID;
 import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.util.helper.DyeColor;
 import net.minecraft.core.util.helper.MathHelper;
-import net.minecraft.core.util.phys.AABB;
 import net.minecraft.core.world.World;
 import net.minecraft.core.world.pos.TilePos;
 import org.jetbrains.annotations.NotNull;
@@ -34,10 +32,8 @@ import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.Nullable;
 import org.joml.primitives.AABBdc;
 
-import java.lang.reflect.Constructor;
 import java.util.Objects;
 
-import static deus.paperwork.Paperwork.MOD_ID;
 
 @RegisterEntityRenderer(renderer = RendererCardboardBox.class)
 @RegisterEntity(id = "cardboard_box", name = "cardboard_box")

@@ -1,10 +1,6 @@
 package deus.paperwork.entity.donut;
 
 import deus.paperwork.entity.base.EntityRendererDefault;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.tessellator.TessellatorGeneral;
-import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 import org.useless.dragonfly.models.entity.StaticEntityModel;
 
 public class EntityDonutRenderer extends EntityRendererDefault<EntityDonut> {

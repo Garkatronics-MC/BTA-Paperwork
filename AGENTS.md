@@ -11,3 +11,7 @@ The five canonical triage roles, using the default label strings. See `docs/agen
 ### Domain docs
 
 Single-context layout. See `docs/agents/domain.md`.
+
+### Brainless API
+
+Paperwork consumes Brainless through JitPack. Read `docs/agents/brainless.md` before changing public API usage, bumping the dependency, or debugging JitPack resolution.

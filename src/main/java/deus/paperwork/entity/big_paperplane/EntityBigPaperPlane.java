@@ -11,7 +11,6 @@ import net.minecraft.core.util.helper.DamageType;
 import net.minecraft.core.world.World;
 import org.jetbrains.annotations.NotNull;
 
-import static deus.paperwork.Paperwork.MOD_ID;
 
 @RegisterEntityRenderer(renderer = BigPaperPlaneRenderer.class)
 @RegisterEntity(id = "entity_big_paperplane", name = "entity_big_paperplane")

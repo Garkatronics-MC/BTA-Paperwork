@@ -25,6 +25,14 @@ build:
 test:
     nix develop --command ./gradlew test
 
+# Source hygiene and the JUnit tests (what CI and the pre-commit hook run)
+check:
+    nix develop --command ./gradlew check
+
+# Point git at the tracked pre-commit hook
+hooks:
+    git config core.hooksPath .githooks
+
 # Delete build outputs
 clean:
     nix develop --command ./gradlew clean

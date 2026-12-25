@@ -1,13 +1,7 @@
 package deus.paperwork.entity.paperplane;
 
 import deus.paperwork.entity.base.EntityRendererDefault;
-import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.renderer.GLRenderer;
-import net.minecraft.client.render.tessellator.Tessellator;
-import net.minecraft.client.render.tessellator.TessellatorGeneral;
-import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
-import org.lwjgl.opengl.GL11;
 import org.useless.dragonfly.models.entity.StaticEntityModel;
 
 public class PaperPlaneRenderer extends EntityRendererDefault<EntityPaperPlane> {

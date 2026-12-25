@@ -6,7 +6,6 @@ import net.minecraft.core.entity.Mob;
 import net.minecraft.core.entity.projectile.Projectile;
 import net.minecraft.core.world.World;
 
-import static deus.paperwork.Paperwork.MOD_ID;
 
 @RegisterEntityRenderer(renderer = StaplerProjectileRenderer.class)
 @RegisterEntity(name = "entity_stapler_projectile", id = "entity_stapler_projectile")

@@ -6,11 +6,7 @@ import net.minecraft.client.render.EntityRendererDispatcher;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.EntityDispatcher;
-import org.jetbrains.annotations.NotNull;
 import org.reflections.Reflections;
-import org.useless.dragonfly.data.entity.mojang.EntityGeometryMojangData;
-import org.useless.dragonfly.models.entity.StaticEntityModel;
-import turniplabs.halplibe.helper.ModelHelper;
 
 public class EntityModelInitializer {
 

@@ -1,7 +1,6 @@
 package deus.paperwork.entity.stapler_projectile;
 
 import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.tessellator.Tessellator;
 import net.minecraft.client.render.tessellator.TessellatorGeneral;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
