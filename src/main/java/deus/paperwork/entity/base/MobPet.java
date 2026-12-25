@@ -14,6 +14,7 @@ import net.minecraft.core.world.World;
 import net.minecraft.core.world.pathfinder.Path;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.joml.primitives.AABBd;
 import org.joml.primitives.AABBdc;
 
 import java.util.ArrayList;
@@ -188,7 +189,8 @@ public class MobPet extends MobAnimal {
 				this.setSitting(false);
 			}
 		} else if (this.getTarget() == null && !this.hasPath() && !this.isTamed() && this.world.rand.nextInt(100) == 0) {
-			List<MobSheep> nearbySheep = this.world.getEntitiesWithinAABB(MobSheep.class, (AABBdc) AABB.fromPool(this.x, this.y, this.z, this.x + 1.0, this.y + 1.0, this.z + 1.0).grow(16.0, 4.0, 16.0));
+			List<MobSheep> nearbySheep = this.world.getEntitiesWithinAABB(MobSheep.class,
+				new AABBd(this.x - 16.0, this.y - 4.0, this.z - 16.0, this.x + 17.0, this.y + 5.0, this.z + 17.0));
 			if (!nearbySheep.isEmpty()) {
 				this.setTarget((Entity)nearbySheep.get(this.world.rand.nextInt(nearbySheep.size())));
 			}
@@ -199,17 +201,13 @@ public class MobPet extends MobAnimal {
 			if (closestPlayer != null && (heldItemSlot == null || heldItemSlot.itemID <= 0)) {
 				List<EntityItem> triedItems = new ArrayList<>();
 
-				org.joml.primitives.AABBf searchBox = new org.joml.primitives.AABBf(
-					(float)this.x,
-					(float)this.y,
-					(float)this.z,
-					(float)this.x + 1.0F,
-					(float)this.y + 1.0F,
-					(float)this.z + 1.0F
+				AABBd searchBox = new AABBd(
+					this.x, this.y, this.z,
+					this.x + 1.0, this.y + 1.0, this.z + 1.0
 				);
 				List<EntityItem> nearbyItems = this.world.getEntitiesWithinAABB(
 					EntityItem.class,
-					(AABBdc) searchBox
+					searchBox
 				);				if (!nearbyItems.isEmpty()) {
 					while(triedItems.size() != nearbyItems.size()) {
 						EntityItem item = (EntityItem)nearbyItems.get(this.world.rand.nextInt(nearbyItems.size()));

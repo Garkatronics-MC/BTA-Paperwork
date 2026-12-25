@@ -35,6 +35,9 @@
     "paperwork:paperplane": {
       "main": "geometry.paperwork.paperplane"
     },
+    "paperwork:entity_big_paperplane": {
+      "main": "geometry.paperwork.paperplane"
+    },
     "paperwork:office_chair": {
       "main": "geometry.paperwork.office_chair"
     },

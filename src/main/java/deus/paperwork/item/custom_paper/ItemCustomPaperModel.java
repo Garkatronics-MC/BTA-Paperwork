@@ -34,6 +34,10 @@ public class ItemCustomPaperModel extends ItemModelStandard {
 		}
 
 	}
+	public ItemCustomPaperModel(Item item) {
+		super(item);
+	}
+
 	public ItemCustomPaperModel(Item item, String namespace) {
 		super(item, namespace);
 	}

@@ -35,6 +35,10 @@ public class ItemBigPaperPlaneModel extends ItemModelStandard {
 
 	}
 
+	public ItemBigPaperPlaneModel(Item item) {
+		super(item);
+	}
+
 	public ItemBigPaperPlaneModel(Item item, String namespace) {
 		super(item, namespace);
 	}

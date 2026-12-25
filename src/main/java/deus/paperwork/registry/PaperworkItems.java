@@ -26,6 +26,9 @@ import net.minecraft.core.item.Item;
 import net.minecraft.core.item.ItemArmor;
 import net.minecraft.core.item.tool.ItemToolSword;
 import turniplabs.halplibe.helper.ItemBuilder;
+import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryCategory;
+import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryPlacement;
+import turniplabs.halplibe.helper.creativeInventory.CreativeInventoryRegistry;
 
 import static deus.paperwork.core.util.PaperworkConfig.itemGoc;
 import static deus.paperwork.Paperwork.MOD_ID;
@@ -151,7 +154,27 @@ public class PaperworkItems {
 			REST_AREA_STICK = new RestAreaStick("rest_area", MOD_ID+":item/rest_area_stick", 23101);
 			HOME_AREA_STICK = new HomeAreaStick("home_area", MOD_ID+":item/home_area_stick", 23102);
 			FOOD_AREA_STICK = new FoodAreaStick("food_area", MOD_ID+":item/food_area_stick", 23103);
+			registerCreative();
 		}
 
+
+	/// Adds every registered mod item to the vanilla creative inventory.
+	private static void registerCreative() {
+		creative(CreativeInventoryCategory.ARMOR,
+			ARMOR_BOOTS_CARDBOARD, ARMOR_LEGGINGS_CARDBOARD, ARMOR_CHESTPLATE_CARDBOARD, ARMOR_HELMET_CARDBOARD);
+		creative(CreativeInventoryCategory.MISCELLANEOUS,
+			PAPERPLANE, BIG_PAPERPLANE, CARDBOARD_BOX_REGULAR, CARDBOARD_BOX_SMALL, CARDBOARD_BOX_MEDIUM,
+			CARDBOARD_BOX_LARGE, CARDBOARD_TUBE, LETTER, CLOSED_LETTER, STEPLER, IRON_NUGGET, PENCIL,
+			OFFICE_CHAIR, JOB_STICK, WORK_AREA_STICK, REST_AREA_STICK, HOME_AREA_STICK, FOOD_AREA_STICK);
+		creative(CreativeInventoryCategory.FOOD, FOOD_DONUT, FOOD_COFFE_MUG);
+	}
+
+	private static void creative(CreativeInventoryCategory category, Item... items) {
+		for (Item item : items) {
+			if (item != null) {
+				CreativeInventoryRegistry.INSTANCE.register(item, new CreativeInventoryPlacement.Category(category));
+			}
+		}
+	}
 
 }
