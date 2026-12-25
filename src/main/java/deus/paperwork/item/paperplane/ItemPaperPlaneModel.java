@@ -2,9 +2,14 @@ package deus.paperwork.item.paperplane;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.render.EntityRendererDispatcher;
 import net.minecraft.client.render.ItemRenderer;
+import net.minecraft.client.render.PlayerSkinParser;
+import net.minecraft.client.render.entity.MobRendererPlayer;
 import net.minecraft.client.render.item.model.ItemModelStandard;
 import net.minecraft.client.render.renderer.BlendFactor;
+import net.minecraft.client.render.renderer.CompareFunc;
 import net.minecraft.client.render.renderer.GLRenderer;
 import net.minecraft.client.render.renderer.Shaders;
 import net.minecraft.client.render.renderer.State;
@@ -23,7 +28,8 @@ import org.joml.Math;
 import org.useless.dragonfly.DisplayPos;
 
 /// Item model for the small paper plane: the plane is held raised while
-/// idle, and the use animation thrusts it forward like a throw.
+/// idle (with a visible first-person hand), and the use animation thrusts it
+/// forward like a throw. Colour variants are painted with a paintbrush.
 @Environment(EnvType.CLIENT)
 public class ItemPaperPlaneModel extends ItemModelStandard {
 
@@ -54,17 +60,20 @@ public class ItemPaperPlaneModel extends ItemModelStandard {
 	public void renderFirstPerson(TessellatorGeneral tessellator, ItemRenderer itemRenderer, Player player,
 	                              ItemStack stack, byte light, float partialTick) {
 		GLRenderer.pushFrame();
-		GLRenderer.setShader(Shaders.ITEM);
-		GLRenderer.enableState(State.BLEND);
-		GLRenderer.setBlendFunc(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA);
-		GLRenderer.enableState(State.CULL_FACE);
-
+		float equip = 1.0F - itemRenderer.getEquippedProgress(partialTick);
 		float swing = player.getSwingProgress(partialTick);
 		// Fast out-and-back thrust for the throw; peak around a quarter of the swing.
 		float snap = MathHelper.sin(MathHelper.sqrt_float(swing) * (float) java.lang.Math.PI);
 		float swirl = MathHelper.sin(swing * swing * (float) java.lang.Math.PI);
 		float arc = MathHelper.sin(swing * (float) java.lang.Math.PI);
-		float equip = 1.0F - itemRenderer.getEquippedProgress(partialTick);
+
+		// The held-item path does not draw an arm in BTA; draw the raised hand behind the item.
+		renderFirstPersonHand(tessellator, player, light, equip, snap, arc);
+
+		GLRenderer.setShader(Shaders.ITEM);
+		GLRenderer.enableState(State.BLEND);
+		GLRenderer.setBlendFunc(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA);
+		GLRenderer.enableState(State.CULL_FACE);
 		Matrix4f model = GLRenderer.modelM4f();
 
 		if (player.isLeftHanded()) {
@@ -89,6 +98,52 @@ public class ItemPaperPlaneModel extends ItemModelStandard {
 			this.render(tessellator, player, stack, DisplayPos.FIRST_PERSON_RIGHT_HAND, true, 1, light, partialTick, false);
 		}
 
+		GLRenderer.popFrame();
+	}
+
+	/// Mirrors ItemRenderer's empty-hand first-person arm setup, raised to meet
+	/// the plane's held position and using the same throw translation.
+	private void renderFirstPersonHand(TessellatorGeneral tessellator, Player player, byte light,
+	                                   float equip, float snap, float arc) {
+		Minecraft mc = Minecraft.getMinecraft();
+		GLRenderer.pushFrame();
+		GLRenderer.setShader(Shaders.ENTITY);
+		GLRenderer.enableState(State.BLEND);
+		GLRenderer.setBlendFunc(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA);
+		GLRenderer.enableState(State.DEPTH_TEST);
+		GLRenderer.setDepthFunc(CompareFunc.LESS);
+		GLRenderer.enableState(State.CULL_FACE);
+		GLRenderer.setLightmapCoord1i(light);
+		GLRenderer.setColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+		mc.textureManager.bindDownloadableTexture(player.skinURL, player.getEntityTexture(),
+			player.slimModel ? PlayerSkinParser.instanceAlex : PlayerSkinParser.instanceSteve);
+
+		Matrix4f model = GLRenderer.modelM4f();
+		boolean left = player.isLeftHanded();
+		if (left) {
+			model.scale(-1.0F, 1.0F, 1.0F);
+		}
+		// Same translation animation as the plane item so hand and plane move together.
+		model.translate(-snap * 0.16F, arc * 0.08F, -snap * 0.32F);
+		// Raised hand position (default empty-hand base is 0.64, -0.6, -0.72).
+		model.translate(0.84F, 0.10F - equip * 0.6F, -0.72F);
+		model.rotateY(Math.toRadians(45.0F));
+		model.translate(-1.0F, 3.6F, 3.5F);
+		model.rotateZ(Math.toRadians(120.0F));
+		model.rotateX(Math.toRadians(200.0F));
+		model.rotateY(Math.toRadians(-135.0F));
+		model.translate(5.6F, 0.0F, 0.0F);
+		if (left) {
+			model.scale(-1.0F, 1.0F, 1.0F);
+		}
+		model.scale(0.0625F, 0.0625F, -0.0625F);
+		model.translate(0.0F, 16.0F, 0.0F);
+		model.rotateX(Math.toRadians(180.0F));
+		model.translate(0.0F, -16.0F, 0.0F);
+		model.translate(0.0F, 8.0F, 0.0F);
+
+		MobRendererPlayer renderer = (MobRendererPlayer) EntityRendererDispatcher.instance.getRenderer(player);
+		renderer.drawFirstPersonHand(tessellator, player, left);
 		GLRenderer.popFrame();
 	}
 }

@@ -1,8 +1,10 @@
 package deus.paperwork.item.paperplane;
 
+import net.minecraft.core.util.helper.DyeColor;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ItemPaperPlaneTest {
@@ -18,6 +20,16 @@ class ItemPaperPlaneTest {
 		assertTrue(origin[1] > feetY + 1.7D, "spawn height is at the raised hand, not the feet");
 		assertEquals(-0.38D, origin[0], 0.0001D);
 		assertEquals(0.48D, origin[2], 0.0001D);
+	}
+
+	@Test
+	void everyColourVariantHasItemAndEntityTextures() {
+		for (DyeColor color : DyeColor.itemOrderedColors()) {
+			assertNotNull(getClass().getResource("/assets/paperwork/textures/item/paperplane/" + color.colorID + ".png"),
+				"missing item texture for " + color.colorID);
+			assertNotNull(getClass().getResource("/assets/paperwork/textures/entity/paperplane/" + color.colorID + ".png"),
+				"missing entity texture for " + color.colorID);
+		}
 	}
 
 	@Test

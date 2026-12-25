@@ -22,6 +22,7 @@ import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -54,6 +55,35 @@ public class MobRendererPlayerMixin {
 			.mul(local);
 		tilted.setTranslation(tx, ty, tz);
 		model.set(tilted);
+	}
+
+	@Redirect(
+		method = "drawFirstPersonHand",
+		at = @At(value = "INVOKE", target = "Lorg/useless/dragonfly/models/entity/StaticEntityModel;resetBones()V"),
+		remap = false
+	)
+	private void paperwork$poseFirstPersonHand(StaticEntityModel model) {
+		model.resetBones();
+		Minecraft mc = Minecraft.getMinecraft();
+		Player player = mc == null ? null : mc.thePlayer;
+		if (player == null) {
+			return;
+		}
+		ItemStack held = player.getHeldItem();
+		if (held == null || !(held.getItem() instanceof ItemPaperPlane)) {
+			return;
+		}
+		float swing = player.getSwingProgress(mc.timer.partialTicks);
+		float snap = MathHelper.sin(MathHelper.sqrt_float(swing) * (float) java.lang.Math.PI);
+		double raise = java.lang.Math.toRadians(60.0D + 20.0D * snap);
+		BoneTransform right = model.getTransform("rightArm");
+		if (right != null) {
+			right.rotZ = raise;
+		}
+		BoneTransform left = model.getTransform("leftArm");
+		if (left != null) {
+			left.rotZ = -raise;
+		}
 	}
 
 	@Inject(
