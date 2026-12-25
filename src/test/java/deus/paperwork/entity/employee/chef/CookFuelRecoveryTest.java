@@ -22,12 +22,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/// Resuming a saved cook cycle must never leave the chef stuck: the saved fuel
-/// step may point at a chest the player has since removed, and a saved furnace
-/// station must still be treated as a furnace that needs fuel.
-///
-/// The world fixture is the kitchen of the reported save: the furnace bank, a
-/// live coal chest and a dead fuel-chest position (air).
+/// One end-to-end execution of the fuel recovery: the saved fuel step points
+/// at a chest the player has since removed, and the chef must still refuel the
+/// furnace from the live chest. The decisions themselves are tested on the
+/// plan (KitchenPlanTest); this test guards the wiring.
 class CookFuelRecoveryTest {
 
 	private static final TilePos FURNACE = new TilePos(-17, 8, -62);
@@ -56,38 +54,6 @@ class CookFuelRecoveryTest {
 		assertEquals(Items.COAL, fuel.getItem());
 		assertEquals(1, fuel.stackSize);
 		assertEquals(48, kitchen.coalChest.getItem(0).stackSize, "the coal came from the live chest");
-	}
-
-	@Test
-	@DisplayName("un ciclo reanudado en el chequeo de combustible vuelve a echar carbón")
-	void aResumedFuelCheckStillFuelsTheFurnace() {
-		Kitchen kitchen = new Kitchen();
-		// A cycle saved while standing at the furnace, before refuelling.
-		kitchen.state.setCookPhase("REFUEL_CHECK");
-		kitchen.state.setCookStationPos(FURNACE);
-
-		kitchen.runCookCycle();
-
-		ItemStack fuel = fuel(kitchen.furnace);
-		assertNotNull(fuel, "the resumed furnace was refuelled");
-		assertEquals(Items.COAL, fuel.getItem());
-		assertEquals(48, kitchen.coalChest.getItem(0).stackSize);
-	}
-
-	@Test
-	@DisplayName("un horno con comida pero sin combustible se reposta en vez de esperar")
-	void aCookingFurnaceWithoutFuelIsRefuelled() {
-		Kitchen kitchen = new Kitchen();
-		kitchen.furnace.setItem(0, new ItemStack(Items.FOOD_PORKCHOP_RAW, 3));
-		// A cycle saved while the furnace already had an ingredient.
-		kitchen.state.setCookPhase("COOKING");
-		kitchen.state.setCookStationPos(FURNACE);
-
-		kitchen.runCookCycle();
-
-		ItemStack fuel = fuel(kitchen.furnace);
-		assertNotNull(fuel, "the waiting furnace was refuelled");
-		assertEquals(Items.COAL, fuel.getItem());
 	}
 
 	// ------------------------------------------------------------------ fixture
