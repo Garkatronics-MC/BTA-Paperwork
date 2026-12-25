@@ -9,7 +9,6 @@ import net.minecraft.core.world.World;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Random;
 
 public abstract class EntityFood extends TexturedEntity {
 	protected String sound = "";
@@ -51,13 +50,20 @@ public abstract class EntityFood extends TexturedEntity {
 
 	@Override
 	public boolean interact(@NotNull Player player) {
-		Random random = new Random();
-		float pitch = 0.8F + random.nextFloat() * 0.4F;
-		if (!sound.isEmpty()) world.playSoundAtEntity(null, player, sound, 1.0F, pitch);
-		player.eatFood(new ItemStack(PaperworkItems.FOOD_DONUT));
-		this.removed = true;
-
+		float pitch = 0.8F + this.random.nextFloat() * 0.4F;
+		if (!sound.isEmpty()) {
+			this.world.playSoundAtEntity(player, player, sound, 1.0F, pitch);
+		}
+		this.world.sendTrackedEntityStatusUpdatePacket(this, (byte) 3);
+		player.eatFood(foodStack());
+		this.remove();
 		return true;
+	}
+
+	/// The food this entity gives when eaten. Subclasses override it; the donut
+	/// is the only food entity today.
+	protected ItemStack foodStack() {
+		return new ItemStack(PaperworkItems.FOOD_DONUT);
 	}
 
 
