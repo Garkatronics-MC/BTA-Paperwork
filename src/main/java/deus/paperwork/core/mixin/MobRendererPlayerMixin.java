@@ -1,5 +1,6 @@
 package deus.paperwork.core.mixin;
 
+import deus.paperwork.entity.big_paperplane.EntityBigPaperPlane;
 import deus.paperwork.entity.motion.CarriedEntity;
 import net.minecraft.client.Minecraft;
 
@@ -11,6 +12,7 @@ import net.minecraft.client.render.tessellator.TessellatorGeneral;
 import net.minecraft.client.render.texture.stitcher.TextureRegistry;
 import net.minecraft.core.entity.Entity;
 import net.minecraft.core.entity.player.Player;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,6 +21,35 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = MobRendererPlayer.class, remap = false)
 public class MobRendererPlayerMixin {
+
+	@Inject(
+		method = "preRenderTransform(Lnet/minecraft/core/entity/player/Player;DDDFF)V",
+		at = @At("RETURN"),
+		remap = false
+	)
+	private void paperwork$tiltWithBigPaperPlane(Player player, double x, double y, double z,
+	                                             float yaw, float partialTick, CallbackInfo ci) {
+		if (!(player.vehicle instanceof EntityBigPaperPlane plane)) {
+			return;
+		}
+		Matrix4f model = GLRenderer.modelM4f();
+		float tx = model.m30();
+		float ty = model.m31();
+		float tz = model.m32();
+		Matrix4f local = new Matrix4f(model).setTranslation(0.0F, 0.0F, 0.0F);
+
+		float planeYaw = (float) Math.toRadians(-plane.yRot);
+		float planePitch = (float) Math.toRadians(-plane.getPitchDegrees());
+		// Rotate the whole rider model around the plane's lateral axis: RY(yaw) * RX(pitch) * RY(-yaw).
+		Matrix4f tilted = new Matrix4f()
+			.rotateY(planeYaw)
+			.rotateX(planePitch)
+			.rotateY(-planeYaw)
+			.mul(local);
+		tilted.setTranslation(tx, ty, tz);
+		model.set(tilted);
+	}
+
 	@Inject(method = "drawHeldObject", at = @At("HEAD"), remap = false)
 	public void test(Player player, float partialTick, CallbackInfo ci) {
 		Object held = player.getHeldObject();

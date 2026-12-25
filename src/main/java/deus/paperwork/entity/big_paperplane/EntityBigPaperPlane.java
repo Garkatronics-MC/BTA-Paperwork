@@ -56,7 +56,7 @@ public class EntityBigPaperPlane extends EntityPaperPlane {
 	@Override
 	public boolean hurt(Entity entity, int damage, DamageType type) {
 		if (this.passenger != null) {
-			this.ejectRider();
+			this.ejectRider(true);
 		}
 		return super.hurt(entity, damage, type);
 	}
@@ -66,12 +66,26 @@ public class EntityBigPaperPlane extends EntityPaperPlane {
 		return planeStack(PaperworkItems.BIG_PAPERPLANE, getColor());
 	}
 
+	/// The rider may only get off once the plane is resting on the ground or in
+	/// water, so sneaking mid-flight does not drop them from the sky.
+	public boolean canDismountHere() {
+		return this.onGround || this.isInWater() || this.isInLava() || this.isRemoved();
+	}
+
 	@Override
 	public Entity ejectRider() {
+		return this.ejectRider(false);
+	}
+
+	private Entity ejectRider(boolean force) {
 		Entity entity = this.passenger;
-		if (entity != null) {
-			entity.fallDistance = 0;
+		if (entity == null) {
+			return null;
 		}
+		if (!force && !this.canDismountHere()) {
+			return entity;
+		}
+		entity.fallDistance = 0;
 		return super.ejectRider();
 	}
 }
