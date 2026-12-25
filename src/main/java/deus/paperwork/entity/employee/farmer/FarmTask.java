@@ -3,12 +3,13 @@ package deus.paperwork.entity.employee.farmer;
 import deus.brainless.task.StopReason;
 import deus.brainless.task.Task;
 import deus.brainless.task.TaskStatus;
-import deus.paperwork.Paperwork;
 import deus.paperwork.core.ai.pathfinding.Reach;
 import deus.paperwork.entity.base.CropWorldAccess;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.world.pos.TilePos;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import net.minecraft.core.world.pos.TilePosc;
 
 import java.util.Comparator;
@@ -23,6 +24,8 @@ import java.util.Optional;
 /// ({@link FarmerJob#farmArea(MobEmployee)}), so it does not know any concrete
 /// farmer class. Walking to a tile goes through {@link Reach}.
 public class FarmTask implements Task {
+
+	private static final Logger LOGGER = LogManager.getLogger("paperwork");
 
 	private static final double ACTION_REACH = 1.2;
 
@@ -53,7 +56,7 @@ public class FarmTask implements Task {
 		}
 		Optional<PoscArea.Area2D> farmAreaOpt = farmArea();
 		if (farmAreaOpt.isEmpty()) {
-			Paperwork.LOGGER.info("[Farm] farm area is empty, nothing to do");
+			LOGGER.info("[Farm] farm area is empty, nothing to do");
 			return TaskStatus.FAILURE;
 		}
 		PoscArea.Area2D area = farmAreaOpt.get();
@@ -72,7 +75,7 @@ public class FarmTask implements Task {
 			TilePosc ground = harvestable.get(0);
 			currentTarget = new TilePos(ground.x(), ground.y() + 1, ground.z());
 			isHarvestAction = true;
-			Paperwork.LOGGER.info("[Farm] Harvest target set: {} ({} crops ready)", currentTarget, harvestable.size());
+			LOGGER.info("[Farm] Harvest target set: {} ({} crops ready)", currentTarget, harvestable.size());
 			return workTowardsTarget();
 		}
 
@@ -85,12 +88,12 @@ public class FarmTask implements Task {
 			TilePosc ground = sowable.get(0);
 			currentTarget = new TilePos(ground.x(), ground.y() + 1, ground.z());
 			isHarvestAction = false;
-			Paperwork.LOGGER.info("[Farm] Sow target set: {} ({} tiles available)", currentTarget, sowable.size());
+			LOGGER.info("[Farm] Sow target set: {} ({} tiles available)", currentTarget, sowable.size());
 			return workTowardsTarget();
 		}
 
 		// Nothing to do — farm is idle
-		Paperwork.LOGGER.info("[Farm] No harvestable or sowable tiles found in area");
+		LOGGER.info("[Farm] No harvestable or sowable tiles found in area");
 		return TaskStatus.SUCCESS;
 	}
 
@@ -102,7 +105,7 @@ public class FarmTask implements Task {
 			return TaskStatus.RUNNING;
 		}
 		if (outcome == Reach.Outcome.UNREACHABLE) {
-			Paperwork.LOGGER.info("[Farm] cannot reach the tile at {}", currentTarget);
+			LOGGER.info("[Farm] cannot reach the tile at {}", currentTarget);
 			currentTarget = null;
 			reach.reset();
 			return TaskStatus.FAILURE;
@@ -110,20 +113,20 @@ public class FarmTask implements Task {
 		TilePos tile = new TilePos(currentTarget.x(), currentTarget.y(), currentTarget.z());
 		if (isHarvestAction) {
 			boolean harvested = CropWorldAccess.harvest(mob, tile);
-			Paperwork.LOGGER.info("[Farm] Harvest at {} -> {}", tile, harvested ? "OK" : "FAILED");
+			LOGGER.info("[Farm] Harvest at {} -> {}", tile, harvested ? "OK" : "FAILED");
 		} else {
 			boolean seeded = CropWorldAccess.seed(mob, mob.inventory, tile);
-			Paperwork.LOGGER.info("[Farm] Seed at {} -> {}", tile, seeded ? "OK" : "FAILED");
+			LOGGER.info("[Farm] Seed at {} -> {}", tile, seeded ? "OK" : "FAILED");
 		}
 		currentTarget = null;
 		reach.reset();
-		Paperwork.LOGGER.info("[Farm] Target cleared, next tick will scan");
+		LOGGER.info("[Farm] Target cleared, next tick will scan");
 		return TaskStatus.RUNNING;
 	}
 
 	@Override
 	public void stop(StopReason reason) {
-		Paperwork.LOGGER.info("[Farm] stop ({}) — clearing target", reason);
+		LOGGER.info("[Farm] stop ({}) — clearing target", reason);
 		currentTarget = null;
 		reach = null;
 		mob.stopMoving();

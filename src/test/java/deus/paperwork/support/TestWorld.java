@@ -4,6 +4,8 @@ import com.mojang.nbt.tags.CompoundTag;
 import net.minecraft.core.Global;
 import net.minecraft.core.MinecraftAccessor;
 import net.minecraft.core.block.Blocks;
+import net.minecraft.core.entity.EntityItem;
+import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.entity.SkinVariantList;
 import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.Items;
@@ -13,6 +15,7 @@ import net.minecraft.core.world.World;
 import net.minecraft.core.world.chunk.Chunk;
 import net.minecraft.core.world.chunk.provider.ChunkProvider;
 import net.minecraft.core.world.pos.ChunkPosc;
+import net.minecraft.core.world.pos.TilePosc;
 import net.minecraft.core.world.save.DimensionData;
 import net.minecraft.core.world.save.LevelData;
 import net.minecraft.core.world.save.LevelStorage;
@@ -22,6 +25,7 @@ import net.minecraft.core.world.settings.WorldConfiguration;
 
 import java.io.File;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +39,16 @@ import java.util.UUID;
 public final class TestWorld extends World {
 
 	private static boolean initialized = false;
+
+	/// The stacks the world dropped: the test world records them instead of
+	/// creating entity items (which need game rules the fixture does not set).
+	public final List<ItemStack> dropped = new ArrayList<>();
+
+	@Override
+	public EntityItem dropItem(TilePosc pos, ItemStack stack) {
+		dropped.add(stack.copy());
+		return null;
+	}
 
 	public TestWorld() {
 		this(new MemoryStorage());

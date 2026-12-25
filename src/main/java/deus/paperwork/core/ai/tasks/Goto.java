@@ -6,6 +6,7 @@ import deus.brainless.task.Task;
 import deus.brainless.task.TaskStatus;
 import deus.brainless.utils.Timer;
 import deus.paperwork.Paperwork;
+import deus.paperwork.core.ai.pathfinding.EmployeeWalkValidator;
 import deus.paperwork.core.util.PoscArea;
 import net.minecraft.core.world.pos.TilePos;
 import net.minecraft.core.world.pos.TilePosc;
@@ -66,13 +67,74 @@ public class Goto implements Task {
 		AgentMob mob, Supplier<Optional<? extends PoscArea>> areaSupplier, String name, double radius, int py) {
 		return new Goto(
 			mob,
-			() -> {
-				Optional<? extends PoscArea> opt = areaSupplier.get();
-				if (opt == null) return Optional.empty();
-				return opt.flatMap(a -> Optional.of(new TilePos(a.center().x(), a.center().y() + py, a.center().z())));
+			new Supplier<>() {
+				private PoscArea cachedArea;
+				private TilePosc cachedTarget;
+
+				@Override
+				public Optional<TilePosc> get() {
+					Optional<? extends PoscArea> opt = areaSupplier.get();
+					if (opt == null || opt.isEmpty()) return Optional.empty();
+					PoscArea area = opt.get();
+					if (cachedTarget == null || !area.equals(cachedArea)) {
+						cachedArea = area;
+						cachedTarget = workTarget(mob.world, area, py);
+					}
+					return Optional.of(cachedTarget);
+				}
 			},
 			name, radius
 		);
+	}
+
+	/// The tile a workplace goto walks to: the centre of the area at the
+	/// area's level (plus {@code py}), or, when that tile is not walkable, the
+	/// closest walkable tile inside the area (at the same level first, then
+	/// one level above: a farm marked on the farmland block is walked on the
+	/// crop level above it).
+	static TilePosc workTarget(net.minecraft.core.world.World world, PoscArea area, int py) {
+		TilePosc center = new TilePos(area.center().x(), area.center().y() + py, area.center().z());
+		if (world == null || EmployeeWalkValidator.isWalkable(world, center)) {
+			return center;
+		}
+
+		int minX, maxX, minZ, maxZ, minY, maxY;
+		if (area instanceof PoscArea.Area2D a2d) {
+			minX = Math.min(a2d.a().x(), a2d.b().x());
+			maxX = Math.max(a2d.a().x(), a2d.b().x());
+			minZ = Math.min(a2d.a().z(), a2d.b().z());
+			maxZ = Math.max(a2d.a().z(), a2d.b().z());
+			minY = Math.min(a2d.a().y(), a2d.b().y());
+			maxY = Math.max(a2d.a().y(), a2d.b().y()) + 1;
+		} else if (area instanceof PoscArea.Area3D a3d) {
+			minX = Math.min(a3d.a().x(), a3d.b().x());
+			maxX = Math.max(a3d.a().x(), a3d.b().x());
+			minZ = Math.min(a3d.a().z(), a3d.b().z());
+			maxZ = Math.max(a3d.a().z(), a3d.b().z());
+			minY = Math.min(a3d.a().y(), a3d.b().y());
+			maxY = Math.max(a3d.a().y(), a3d.b().y());
+		} else {
+			return center;
+		}
+
+		TilePosc best = null;
+		double bestScore = Double.MAX_VALUE;
+		for (int y = minY; y <= maxY; y++) {
+			for (int x = minX; x <= maxX; x++) {
+				for (int z = minZ; z <= maxZ; z++) {
+					TilePosc tile = new TilePos(x, y, z);
+					if (!EmployeeWalkValidator.isWalkable(world, tile)) continue;
+					double dx = x - center.x();
+					double dz = z - center.z();
+					double score = Math.abs(y - center.y()) * 10000.0 + dx * dx + dz * dz;
+					if (score < bestScore) {
+						bestScore = score;
+						best = tile;
+					}
+				}
+			}
+		}
+		return best != null ? best : center;
 	}
 
 	@Override
