@@ -7,6 +7,8 @@ import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.model.EmployeeStats;
 import deus.paperwork.entity.employee.model.EmployeeStations;
 import deus.paperwork.core.util.PoscArea;
+import net.minecraft.core.entity.player.Player;
+import net.minecraft.core.item.ItemStack;
 import deus.paperwork.entity.employee.model.EmployeeTraits;
 
 import java.util.List;
@@ -77,6 +79,29 @@ public interface EmployeeJob {
 
 	/// Alert to show when the job's own station is missing; empty if the job has none.
 	Optional<EmployeeAlert> missingStationAlert(MobEmployee mob);
+
+	/// The item this job holds in the employee's hand, as the renderer draws it.
+	/// Default: nothing in hand.
+	default ItemStack heldItem(MobEmployee mob) {
+		return null;
+	}
+
+	/// Called when a player right-clicks the employee with an item in hand,
+	/// after armor has been offered. Returns true when the job took the item.
+	/// Default: the job takes nothing.
+	default boolean interactItem(MobEmployee mob, ItemStack held, Player player) {
+		return false;
+	}
+
+	/// Called after the employee changed to this job with a fresh state: the
+	/// job publishes whatever the client needs of its state.
+	default void onJobChanged(MobEmployee mob) {}
+
+	/// Called after the job state was loaded from saved data.
+	default void onStateLoaded(MobEmployee mob) {}
+
+	/// Called when the employee dropped everything it carried.
+	default void onInventoryCleared(MobEmployee mob) {}
 
 	/// The report the work-area stick shows after a zone is assigned to an
 	/// employee of this job (whether the zone has what the job needs).

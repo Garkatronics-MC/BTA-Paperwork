@@ -13,8 +13,6 @@ import deus.paperwork.entity.base.MobWorldAccess;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.enums.EmployeeEmotions;
 import deus.paperwork.entity.employee.enums.EmployeeStateIcons;
-import deus.paperwork.entity.employee.guard.GuardJob;
-import deus.paperwork.entity.employee.guard.GuardWeapon;
 import deus.paperwork.entity.employee.job.EmployeeJob;
 import deus.paperwork.entity.employee.job.EmployeeJobState;
 import deus.paperwork.entity.employee.job.EmployeeJobs;
@@ -115,8 +113,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	private static final int DATA_INVENTORY_START  = SYNC.inventoryStart;
 	private static final int DATA_HAIR_STYLE       = SYNC.hairStyle;
 	private static final int DATA_ARMOR_START      = SYNC.armorStart;
-	private static final int DATA_GUARD_WEAPON     = SYNC.guardWeapon;
-	private static final int DATA_GUARD_WEAPON_SLOT = SYNC.guardWeaponSlot;
 
 	/// The number of slots of the inventory of an employee.
 	public static final int INVENTORY_SIZE = 9;
@@ -244,8 +240,9 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		for (int i = 0; i < ARMOR_SIZE; i++) {
 			this.entityData.define(DATA_ARMOR_START + i, (ItemStack) null, ItemStack.class);
 		}
-		this.entityData.define(DATA_GUARD_WEAPON, EmployeeRecord.encode(GuardWeapon.NONE), Byte.class);
-		this.entityData.define(DATA_GUARD_WEAPON_SLOT, (byte) -1, Byte.class);
+		for (int i = 0; i < EmployeeSyncLayout.JOB_DATA_SLOTS; i++) {
+			this.entityData.define(SYNC.jobDataStart + i, (byte) 0, Byte.class);
+		}
 	}
 
 	// ------------------------------------------------------------------ the job
@@ -278,7 +275,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		this.jobState = newJob.createState();
 		this.workAvailabilityTicks = 0;                   // re-check with the new job
 		applyUniformForJob(newJob);                       // each job names its own uniform
-		syncGuardWeapon();                                // a new state has no weapon
+		newJob.onJobChanged(this);                        // the job publishes its fresh state
 	}
 
 	/// Updates the uniform textures to match the job: each job names its own
@@ -927,7 +924,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		setWoman(record.isWoman());
 		setHairStyle(record.hairStyle());
 		applyHairStyle();
-		syncGuardWeapon();
+		job().onStateLoaded(this);
 		if (tag.containsKey(NBT_INVENTORY)) {
 			inventory.loadFromNBT(tag.getCompound(NBT_INVENTORY));
 		}
@@ -1053,54 +1050,21 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	// ------------------------------------------------------------------ holding
 
-	/// El arma equipada si el empleado es un guardia; null en cualquier otro caso.
-	/// El cliente lo usa para dibujar el ítem en la mano del empleado.
+	/// The item the employee holds in its hand, as its job says (the guard's
+	/// weapon); null when the job holds none. The renderer reads this.
 	@Override
 	public @Nullable ItemStack getHeldItem() {
-		GuardWeapon w = displayedGuardWeapon();
-		if (w == GuardWeapon.NONE) {
-			return null;
-		}
-		int slot = displayedGuardWeaponSlot();
-		if (slot < 0 || slot >= inventory.getContainerSize()) {
-			return null;
-		}
-		return inventory.getItem(slot);
+		return job().heldItem(this);
 	}
 
-	/// Desea un arma al guardia: la guarda en el job state y deja el ítem en el
-	/// slot indicado del inventario del empleado. El caller es responsable de
-	/// quitar el ítem del inventario del jugador que se lo entrega.
-	public void equipGuardWeapon(GuardWeapon weapon, int slot) {
-		GuardJob.equipWeapon(this, weapon, slot);
-		syncGuardWeapon();
+	/// One of the job data bytes of the synced data, as published by the job.
+	public byte jobData(int index) {
+		return entityData.getByte(SYNC.jobDataStart + index);
 	}
 
-	/// The weapon the renderer should draw. The server reads the job state;
-	/// the client mirrors it from the synced data (the state itself is not on
-	/// the wire), so the sword/bow switch is visible in the hand.
-	private GuardWeapon displayedGuardWeapon() {
-		if (world != null && world.isClientSide) {
-			return EmployeeRecord.decode(
-				GuardWeapon.values(), entityData.getByte(DATA_GUARD_WEAPON), GuardWeapon.NONE);
-		}
-		GuardWeapon weapon = GuardJob.weaponOf(this);
-		return weapon == null ? GuardWeapon.NONE : weapon;
-	}
-
-	private int displayedGuardWeaponSlot() {
-		if (world != null && world.isClientSide) {
-			return entityData.getByte(DATA_GUARD_WEAPON_SLOT);
-		}
-		return GuardJob.weaponSlotOf(this);
-	}
-
-	/// Publishes the guard's weapon state to the client.
-	private void syncGuardWeapon() {
-		GuardWeapon weapon = GuardJob.weaponOf(this);
-		int slot = GuardJob.weaponSlotOf(this);
-		entityData.set(DATA_GUARD_WEAPON, EmployeeRecord.encode(weapon == null ? GuardWeapon.NONE : weapon));
-		entityData.set(DATA_GUARD_WEAPON_SLOT, (byte) slot);
+	/// Publishes one of the job data bytes to the client.
+	public void setJobData(int index, byte value) {
+		entityData.set(SYNC.jobDataStart + index, value);
 	}
 
 	// ------------------------------------------------------------------ interaction
@@ -1134,7 +1098,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		if (equipArmorFrom(held, player)) {
 			return true;
 		}
-		if (equipGuardItemFrom(held, player)) {
+		if (job().interactItem(this, held, player)) {
 			return true;
 		}
 		return false;
@@ -1157,8 +1121,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 				setItemInArmorSlot(shape, null);
 			}
 		}
-		// The guard is no longer holding a weapon.
-		equipGuardWeapon(GuardWeapon.NONE, -1);
+		job().onInventoryCleared(this);
 		Paperwork.LOGGER.info("[Employee] {} dropped everything", id);
 	}
 
@@ -1192,56 +1155,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		return true;
 	}
 
-	/// Hands a weapon or arrows to a guard. Returns false when this employee is
-	/// not a guard or the item is not something a guard uses.
-	private boolean equipGuardItemFrom(ItemStack held, Player player) {
-		if (!(job() instanceof GuardJob)) {
-			return false;
-		}
-
-		Item item = held.getItem();
-		if (GuardJob.isBow(item)) {
-			int slot = putInInventory(held);
-			if (slot < 0) {
-				return inventoryFull(player);
-			}
-			equipGuardWeapon(GuardWeapon.BOW, slot);
-			consume(held, player, 1);
-			Paperwork.LOGGER.info("[Employee] guard {} equipped a bow", id);
-			if (!player.world.isClientSide) {
-				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a bow.");
-			}
-			return true;
-		}
-		if (GuardJob.isSword(item)) {
-			int slot = putInInventory(held);
-			if (slot < 0) {
-				return inventoryFull(player);
-			}
-			equipGuardWeapon(GuardWeapon.SWORD, slot);
-			consume(held, player, 1);
-			Paperwork.LOGGER.info("[Employee] guard {} equipped a sword", id);
-			if (!player.world.isClientSide) {
-				player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a sword.");
-			}
-			return true;
-		}
-		if (GuardJob.isArrow(item)) {
-			int stored = storeArrows(inventory, held);
-			if (stored <= 0) {
-				return inventoryFull(player);
-			}
-			consume(held, player, stored);
-			Paperwork.LOGGER.info("[Employee] guard {} got {} arrow(s)", id, stored);
-			if (!player.world.isClientSide) {
-				player.sendMessage(TextFormatting.Base.GREEN,
-					"[Employee] guard got " + stored + (stored == 1 ? " arrow." : " arrows."));
-			}
-			return true;
-		}
-		return false;
-	}
-
 	/// Tells the player the employee's inventory is full, without consuming.
 	private boolean inventoryFull(Player player) {
 		if (!player.world.isClientSide) {
@@ -1266,7 +1179,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 
 	/// Stores the arrows that fit into the employee inventory. Returns how many
 	/// were stored. The caller consumes that amount from the player's stack.
-	static int storeArrows(ContainerMob inventory, ItemStack held) {
+	public static int storeArrows(ContainerMob inventory, ItemStack held) {
 		if (inventory == null || held == null || held.stackSize <= 0) {
 			return 0;
 		}

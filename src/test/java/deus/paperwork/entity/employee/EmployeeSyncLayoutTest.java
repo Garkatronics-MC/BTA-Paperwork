@@ -15,9 +15,8 @@ class EmployeeSyncLayoutTest {
 		assertEquals(layout.progress + 1, layout.inventoryStart);
 		assertEquals(layout.inventoryStart + 9, layout.hairStyle);
 		assertEquals(layout.hairStyle + 1, layout.armorStart);
-		assertEquals(layout.armorStart + 4, layout.guardWeapon);
-		assertEquals(layout.guardWeapon + 1, layout.guardWeaponSlot);
-		assertEquals(layout.guardWeaponSlot + 1, layout.slotCount);
+		assertEquals(layout.armorStart + 4, layout.jobDataStart);
+		assertEquals(layout.jobDataStart + EmployeeSyncLayout.JOB_DATA_SLOTS, layout.slotCount);
 	}
 
 	@Test
@@ -30,7 +29,7 @@ class EmployeeSyncLayoutTest {
 		assertEquals(small.inventoryStart, large.inventoryStart);
 		assertEquals(small.hairStyle + 11, large.hairStyle);
 		assertEquals(small.armorStart + 11, large.armorStart);
-		assertEquals(small.guardWeapon + 11, large.guardWeapon);
+		assertEquals(small.jobDataStart + 11, large.jobDataStart);
 	}
 
 	@Test
@@ -39,7 +38,7 @@ class EmployeeSyncLayoutTest {
 		boolean[] used = new boolean[layout.slotCount];
 		int[] slots = {
 			layout.jobId, layout.isWoman, layout.alert, layout.state, layout.emotion,
-			layout.progress, layout.hairStyle, layout.guardWeapon, layout.guardWeaponSlot
+			layout.progress, layout.hairStyle, layout.jobDataStart
 		};
 		for (int slot : slots) {
 			assertTrue(slot >= EmployeeSyncLayout.VANILLA_RESERVED && slot < layout.slotCount);

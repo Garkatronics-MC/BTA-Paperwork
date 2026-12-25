@@ -2,7 +2,9 @@ package deus.paperwork.entity.employee.guard;
 
 import deus.brainless.agent.Agent;
 import deus.brainless.agent.Snapshot;
+import deus.paperwork.Paperwork;
 import deus.paperwork.core.util.PoscArea;
+import deus.paperwork.entity.employee.EmployeeRecord;
 import deus.paperwork.entity.employee.MobEmployee;
 import deus.paperwork.entity.employee.enums.EmployeeAlert;
 import deus.paperwork.entity.employee.job.EmployeeAccessory;
@@ -14,7 +16,9 @@ import deus.paperwork.entity.employee.model.EmployeeStats;
 import deus.paperwork.entity.employee.model.EmployeeStations;
 import deus.paperwork.entity.employee.model.EmployeeTraits;
 import net.minecraft.core.entity.Entity;
+import net.minecraft.core.entity.player.Player;
 import net.minecraft.core.item.Item;
+import net.minecraft.core.net.command.TextFormatting;
 import net.minecraft.core.item.ItemStack;
 import net.minecraft.core.item.Items;
 
@@ -114,7 +118,7 @@ public final class GuardJob implements EmployeeJob {
 			if (desired != weapon) {
 				int slot = desired == GuardWeapon.SWORD ? swordSlot : bowSlot;
 				if (slot >= 0) {
-					mob.equipGuardWeapon(desired, slot);
+					equipWeapon(mob, desired, slot);
 					weapon = desired;
 				}
 			}
@@ -168,6 +172,133 @@ public final class GuardJob implements EmployeeJob {
 	@Override
 	public EmployeeJobState createState() {
 		return new GuardJobState();
+	}
+
+	// ------------------------------------------------------------------ presentation and interaction
+
+	/// The job data bytes of the guard: the weapon drawn and its inventory slot.
+	private static final int SYNC_WEAPON = 0;
+	private static final int SYNC_WEAPON_SLOT = 1;
+
+	/// Publishes the weapon of the guard to the client, so the renderer can
+	/// draw the sword or the bow it is holding.
+	public static void publishWeapon(MobEmployee mob) {
+		if (mob == null) {
+			return;
+		}
+		GuardWeapon weapon = weaponOf(mob);
+		mob.setJobData(SYNC_WEAPON, EmployeeRecord.encode(weapon == null ? GuardWeapon.NONE : weapon));
+		mob.setJobData(SYNC_WEAPON_SLOT, (byte) weaponSlotOf(mob));
+	}
+
+	/// The weapon the guard holds: the server reads the job state, the client
+	/// mirrors it from the job data bytes.
+	@Override
+	public ItemStack heldItem(MobEmployee mob) {
+		if (mob == null) {
+			return null;
+		}
+		GuardWeapon weapon;
+		int slot;
+		if (mob.world != null && mob.world.isClientSide) {
+			weapon = EmployeeRecord.decode(
+				GuardWeapon.values(), mob.jobData(SYNC_WEAPON), GuardWeapon.NONE);
+			slot = mob.jobData(SYNC_WEAPON_SLOT);
+		} else {
+			weapon = weaponOf(mob);
+			slot = weaponSlotOf(mob);
+		}
+		if (weapon == null || weapon == GuardWeapon.NONE) {
+			return null;
+		}
+		if (slot < 0 || slot >= mob.inventory.getContainerSize()) {
+			return null;
+		}
+		return mob.inventory.getItem(slot);
+	}
+
+	@Override
+	public void onJobChanged(MobEmployee mob) {
+		publishWeapon(mob);
+	}
+
+	@Override
+	public void onStateLoaded(MobEmployee mob) {
+		publishWeapon(mob);
+	}
+
+	@Override
+	public void onInventoryCleared(MobEmployee mob) {
+		equipWeapon(mob, GuardWeapon.NONE, -1);
+	}
+
+	/// Hands the guard a bow, a sword or arrows from the player's hand.
+	@Override
+	public boolean interactItem(MobEmployee mob, ItemStack held, Player player) {
+		Item item = held.getItem();
+		if (isBow(item)) {
+			takeWeapon(mob, held, player, GuardWeapon.BOW, "bow");
+			return true;
+		}
+		if (isSword(item)) {
+			takeWeapon(mob, held, player, GuardWeapon.SWORD, "sword");
+			return true;
+		}
+		if (isArrow(item)) {
+			int stored = MobEmployee.storeArrows(mob.inventory, held);
+			if (stored <= 0) {
+				return inventoryFull(player);
+			}
+			consume(held, player, stored);
+			Paperwork.LOGGER.info("[Employee] guard {} got {} arrow(s)", mob.id, stored);
+			if (!player.world.isClientSide) {
+				player.sendMessage(TextFormatting.Base.GREEN,
+					"[Employee] guard got " + stored + (stored == 1 ? " arrow." : " arrows."));
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private static void takeWeapon(MobEmployee mob, ItemStack held, Player player, GuardWeapon weapon, String name) {
+		int slot = putInInventory(mob, held);
+		if (slot < 0) {
+			inventoryFull(player);
+			return;
+		}
+		equipWeapon(mob, weapon, slot);
+		consume(held, player, 1);
+		Paperwork.LOGGER.info("[Employee] guard {} equipped a {}", mob.id, name);
+		if (!player.world.isClientSide) {
+			player.sendMessage(TextFormatting.Base.GREEN, "[Employee] guard equipped a " + name + ".");
+		}
+	}
+
+	private static int putInInventory(MobEmployee mob, ItemStack held) {
+		for (int i = 0; i < mob.inventory.getContainerSize(); i++) {
+			if (mob.inventory.getItem(i) == null) {
+				ItemStack copy = held.copy();
+				copy.stackSize = 1;
+				mob.inventory.setItem(i, copy);
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static boolean inventoryFull(Player player) {
+		if (!player.world.isClientSide) {
+			player.sendMessage(TextFormatting.Base.RED, "[Employee] the employee'''s inventory is full.");
+		}
+		return true;
+	}
+
+	private static void consume(ItemStack held, Player player, int amount) {
+		held.stackSize -= amount;
+		if (held.stackSize <= 0) {
+			int slot = player.inventory.getCurrentSlot();
+			player.inventory.setItem(slot, null);
+		}
 	}
 
 	// ------------------------------------------------------------------ armas
@@ -257,6 +388,7 @@ public final class GuardJob implements EmployeeJob {
 		if (mob.jobState() instanceof GuardJobState state) {
 			state.setWeapon(weapon, slot);
 		}
+		publishWeapon(mob);
 	}
 
 	/// Devuelve el ItemStack del arma equipada, o null si no hay.
