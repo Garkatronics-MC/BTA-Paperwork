@@ -43,7 +43,8 @@ public abstract class EntityRendererDefault<T extends Entity> extends EntityRend
 	/** Override to customize GL transform. Default: position + yaw. */
 	protected void applyTransform(T entity, double x, double y, double z, float yaw, float partialTick) {
 		GLRenderer.modelM4f().translate((float)x, (float)y, (float)z);
-		GLRenderer.modelM4f().rotateY(org.joml.Math.toRadians(yaw));
+		// BTA yaw grows opposite to the right-handed rotation around Y.
+		GLRenderer.modelM4f().rotateY(org.joml.Math.toRadians(-yaw));
 		GLRenderer.modelM4f().scale(0.0625F, 0.0625F, -0.0625F);
 	}
 }
