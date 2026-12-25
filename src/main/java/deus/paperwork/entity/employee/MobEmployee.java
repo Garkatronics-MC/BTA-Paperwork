@@ -131,7 +131,6 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	// ------------------------------------------------------------------ NBT keys
 
 	private static final String NBT_JOB       = "Job";
-	private static final String NBT_WOMAN     = "Woman";
 	private static final String NBT_JOB_STATE = "JobState";
 	private static final String NBT_INVENTORY = "Inventory";
 	private static final String NBT_ARMOR     = "Armor";
@@ -915,7 +914,7 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 	public void addAdditionalSaveData(@NotNull CompoundTag tag) {
 		super.addAdditionalSaveData(tag);
 		tag.putString(NBT_JOB, jobId());
-		tag.putBoolean(NBT_WOMAN, isWoman());
+		new EmployeeRecord(isWoman(), hairStyle()).saveTo(tag);
 
 		CompoundTag jobStateTag = new CompoundTag();
 		jobState().saveToNBT(jobStateTag);
@@ -950,9 +949,10 @@ public class MobEmployee extends AgentMob implements IItemHolding, ICustomizable
 		if (tag.containsKey(NBT_JOB)) {
 			setJob(tag.getString(NBT_JOB));
 		}
-		if (tag.containsKey(NBT_WOMAN)) {
-			setWoman(tag.getBoolean(NBT_WOMAN));
-		}
+		EmployeeRecord record = EmployeeRecord.loadFrom(tag, new EmployeeRecord(isWoman(), hairStyle()));
+		setWoman(record.isWoman());
+		setHairStyle(record.hairStyle());
+		applyHairStyle();
 		if (tag.containsKey(NBT_JOB_STATE)) {
 			jobState().loadFromNBT(tag.getCompound(NBT_JOB_STATE));
 			syncGuardWeapon();
